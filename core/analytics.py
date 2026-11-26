@@ -98,7 +98,7 @@ def recovery(values, class_means, start_index, window=2):
     change = s_post - s_pre
     class_change = mean(c_post) - mean(c_pre)
     adjusted = change - class_change
-    if adjusted > 0:
+    if change > 0 and adjusted > 0:
         label = "Score improved after the intervention, more than the class did."
     elif change > 0:
         label = "Score improved, but no more than the class overall."

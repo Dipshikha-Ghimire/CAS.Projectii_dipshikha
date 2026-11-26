@@ -1,9 +1,20 @@
 import random
 from statistics import mean
 
-import pandas as pd
+import unittest
+
 from django.test import SimpleTestCase
-from scipy.stats import theilslopes
+
+# pandas and scipy are only used to double-check our own maths. On a computer where
+# Windows blocks their DLL files, those two checks are skipped and the rest still run.
+try:
+    import pandas as pd
+except Exception:
+    pd = None
+try:
+    from scipy.stats import theilslopes
+except Exception:
+    theilslopes = None
 
 from core import analytics as an
 
@@ -21,6 +32,7 @@ PLANTED = {
 
 
 class MethodsMatchLibraries(SimpleTestCase):
+    @unittest.skipIf(theilslopes is None, "scipy is not available on this computer")
     def test_theil_sen_matches_scipy(self):
         random.seed(1)
         for _ in range(200):
@@ -29,6 +41,7 @@ class MethodsMatchLibraries(SimpleTestCase):
             expected = theilslopes(y, list(range(n)))[0]
             self.assertAlmostEqual(an.theil_sen_slope(y), expected, places=9)
 
+    @unittest.skipIf(pd is None, "pandas is not available on this computer")
     def test_ewma_matches_pandas(self):
         random.seed(2)
         for alpha in (0.1, 0.3, 0.5):
@@ -98,4 +111,11 @@ class Recovery(SimpleTestCase):
 
     def test_no_improvement_label(self):
         r = an.recovery([60, 60, 50, 50], [60, 60, 60, 60], start_index=2, window=2)
+        self.assertEqual(r["label"], "Score did not improve after the intervention.")
+
+    def test_flat_score_is_not_called_improved(self):
+        # the student stays flat while the class dips: adjusted change is positive, but nothing improved
+        r = an.recovery([36, 38, 34, 35, 37, 35], [60, 60, 60, 59, 59, 59], start_index=3, window=2)
+        self.assertAlmostEqual(r["change"], 0)
+        self.assertGreater(r["adjusted"], 0)
         self.assertEqual(r["label"], "Score did not improve after the intervention.")
