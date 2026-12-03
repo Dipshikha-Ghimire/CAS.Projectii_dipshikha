@@ -1,48 +1,366 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}CAS{% endblock %}</title>
-<style>
-  :root { --blue:#1e3a8a; --blue2:#2548b8; --red:#dc2626; --amber:#d97706; --green:#16a34a; --gray:#6b7280;
-          --bg:#f4f6fa; --line:#e5e9f0; --text:#1f2937; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family:"Segoe UI",system-ui,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
-  header { background:var(--blue); color:#fff; padding:12px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
-  header b { font-size:18px; } header small { color:#b9c6ee; display:block; font-size:12px; }
-  header form { display:inline; } header button { background:#fff; color:var(--blue); border:0; border-radius:8px; padding:6px 14px; font-weight:600; cursor:pointer; }
-  main { padding:24px; max-width:1100px; margin:0 auto; }
-  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:17px; margin:0 0 12px; }
-  .muted { color:var(--gray); font-size:14px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
-  .cards { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:16px; }
-  .cards .card { margin:0; } .n { font-size:30px; font-weight:700; line-height:1.1; } .l { color:var(--gray); font-size:13px; }
-  .red { color:var(--red); } .amber { color:var(--amber); } .green { color:var(--green); } .gray { color:var(--gray); }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th { text-align:left; color:var(--gray); font-size:12.5px; padding:8px 10px; border-bottom:1px solid var(--line); }
-  td { padding:10px; border-bottom:1px solid #f0f2f6; vertical-align:top; }
-  .badge { display:inline-block; padding:3px 10px; border-radius:99px; font-size:12px; font-weight:600; white-space:nowrap; }
-  .b-red { background:#fee2e2; color:#b91c1c; } .b-amber { background:#fef3c7; color:#92400e; }
-  .b-green { background:#dcfce7; color:#166534; } .b-gray { background:#eceff3; color:#4b5563; }
-  .filters { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px; }
-  label { font-size:13px; font-weight:600; display:block; margin-bottom:4px; }
-  select, input { font:inherit; padding:8px 10px; border:1px solid #cdd5e1; border-radius:8px; background:#fff; }
-  .btn { background:var(--blue2); color:#fff; border:0; border-radius:8px; padding:9px 16px; font-weight:600; cursor:pointer; }
-  .note { background:#eef6ff; border:1px solid #cfe2ff; border-radius:12px; padding:12px 14px; font-size:14px; margin-bottom:16px; }
-  .tw { overflow-x:auto; }
-  @media (max-width:800px) { .cards { grid-template-columns:1fr 1fr; } main { padding:14px; } }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CAS{% endblock %}</title>
+  <style>
+    :root {
+      --accent: #18181b;
+      --accent2: #27272a;
+      --red: #dc2626;
+      --amber: #d97706;
+      --green: #16a34a;
+      --gray: #6b7280;
+      --bg: #f9fafb;
+      --line: #e5e7eb;
+      --text: #111827;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      background: #fff;
+      color: var(--text);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    header .brand {
+      color: var(--text);
+      text-decoration: none;
+      display: block;
+    }
+
+    header b {
+      font-size: 18px;
+    }
+
+    header small {
+      color: var(--gray);
+      display: block;
+      font-size: 12px;
+    }
+
+    header form {
+      display: inline;
+    }
+
+    header button {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    header button:hover {
+      background: #f3f4f6;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .nav-link {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 14px;
+    }
+
+    .nav-link:hover {
+      text-decoration: underline;
+    }
+
+    .icon-link {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border: 1px solid #d1d5db;
+      border-radius: 50%;
+      color: var(--text);
+      text-decoration: none;
+      background: #fff;
+    }
+
+    .icon-link svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .avatar {
+      background: #f3f4f6;
+      color: var(--text);
+    }
+
+    .notification-count {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 99px;
+      background: #dc2626;
+      color: #fff;
+      font-size: 11px;
+      line-height: 17px;
+      text-align: center;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    main {
+      padding: 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 22px;
+      margin: 0 0 4px;
+    }
+
+    h2 {
+      font-size: 17px;
+      margin: 0 0 12px;
+    }
+
+    .muted {
+      color: var(--gray);
+      font-size: 14px;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .cards .card {
+      margin: 0;
+    }
+
+    .n {
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .l {
+      color: var(--gray);
+      font-size: 13px;
+    }
+
+    .red {
+      color: var(--red);
+    }
+
+    .amber {
+      color: var(--amber);
+    }
+
+    .green {
+      color: var(--green);
+    }
+
+    .gray {
+      color: var(--gray);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th {
+      text-align: left;
+      color: var(--gray);
+      font-size: 12.5px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    td {
+      padding: 10px;
+      border-bottom: 1px solid #f3f4f6;
+      vertical-align: top;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .b-red {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .b-amber {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .b-green {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .b-gray {
+      background: #f3f4f6;
+      color: #4b5563;
+    }
+
+    .filters {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 16px;
+    }
+
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    select,
+    input {
+      font: inherit;
+      padding: 8px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: var(--accent2);
+    }
+
+    .note {
+      background: #f3f4f6;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+
+    .message {
+      background: #ecfdf5;
+      border: 1px solid #bbf7d0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .message.error {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+
+    .mark-input {
+      width: 120px;
+    }
+
+    .tw {
+      overflow-x: auto;
+    }
+
+    @media (max-width:800px) {
+      .cards {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      main {
+        padding: 14px;
+      }
+    }
+  </style>
 </head>
+
 <body>
-<header>
-  <div><b>CAS</b><small>Continuous Assessment &amp; Student Support</small></div>
-  {% if user.is_authenticated %}
-  <div>{{ user.get_username }}
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
-  </div>
-  {% endif %}
-</header>
-<main>{% block content %}{% endblock %}</main>
+  <header>
+    <a class="brand" href="{% url 'dashboard' %}"><b>CAS</b><small>Continuous Assessment &amp; Student
+        Support</small></a>
+    {% if user.is_authenticated %}
+    <div class="header-actions">
+      {% if user.is_superuser %}<a class="nav-link" href="{% url 'approvals' %}">Teacher accounts</a>{% endif %}
+      <a class="nav-link" href="{% url 'internal_marks' %}">Internal marks</a>
+      <a class="nav-link" href="{% url 'manage_home' %}">Manage data</a>
+      <span class="icon-link avatar" title="Signed in as {{ user.get_username }}"
+        aria-label="Signed in as {{ user.get_username }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4"></circle>
+          <path d="M4 21a8 8 0 0 1 16 0"></path>
+        </svg>
+      </span>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+    </div>
+    {% endif %}
+  </header>
+  <main>{% block content %}{% endblock %}</main>
 </body>
+
 </html>

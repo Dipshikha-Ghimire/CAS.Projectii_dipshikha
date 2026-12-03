@@ -119,3 +119,202 @@ class Recovery(SimpleTestCase):
         self.assertAlmostEqual(r["change"], 0)
         self.assertGreater(r["adjusted"], 0)
         self.assertEqual(r["label"], "Score did not improve after the intervention.")
+
+
+class EmailAuthentication(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="teacher",
+            email="teacher@example.com",
+            password="SecurePass123!",
+        )
+
+    def test_login_page_uses_email_input(self):
+        response = self.client.get("/accounts/login/")
+        self.assertContains(response, 'type="email"')
+        self.assertContains(response, 'autocomplete="current-password"')
+
+    def test_authenticates_with_email(self):
+        form = EmailAuthenticationForm(
+            data={"username": "teacher@example.com", "password": "SecurePass123!"}
+        )
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.get_user(), self.user)
+
+    def test_rejects_malformed_email(self):
+        form = EmailAuthenticationForm(
+            data={"username": "not-an-email", "password": "SecurePass123!"}
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("username", form.errors)
+
+    def test_rejects_incorrect_password(self):
+        form = EmailAuthenticationForm(
+            data={"username": "teacher@example.com", "password": "incorrect"}
+        )
+        self.assertFalse(form.is_valid())
+        self.assertTrue(form.non_field_errors())
+
+
+class DashboardScoreEntry(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.user = user_model.objects.create_superuser(
+            username="demo-teacher",
+            email="demo-teacher@example.com",
+            password="SecurePass123!",
+        )
+        self.client.force_login(self.user)
+        self.school_class = SchoolClass.objects.create(grade=9, section="A")
+        self.subject = Subject.objects.create(name="Score Test Mathematics")
+        self.component = AssessmentComponent.objects.create(
+            name="Score Test Terminal Performance", cdc_max_marks=12, used_for_trajectory=True
+        )
+        self.assessment = Assessment.objects.create(
+            school_class=self.school_class,
+            subject=self.subject,
+            component=self.component,
+            name="Unit Test 1",
+            date=date(2026, 9, 7),
+            max_marks=20,
+        )
+        self.student = Student.objects.create(full_name="Demo Student")
+        Enrollment.objects.create(
+            student=self.student, school_class=self.school_class, roll_no=1
+        )
+        self.url = (
+            f"{reverse('dashboard')}?class={self.school_class.pk}"
+            f"&subject={self.subject.pk}&assessment={self.assessment.pk}"
+        )
+
+    def test_saving_marks_updates_existing_score(self):
+        first_response = self.client.post(
+            self.url,
+            {"assessment_id": self.assessment.pk, f"marks_{self.student.pk}": "15"},
+        )
+        self.assertEqual(first_response.status_code, 302)
+        score = Score.objects.get(student=self.student, assessment=self.assessment)
+        self.assertEqual(score.marks_obtained, 15)
+        self.assertEqual(score.entered_by, self.user)
+
+        updated_response = self.client.post(
+            self.url,
+            {"assessment_id": self.assessment.pk, f"marks_{self.student.pk}": "10"},
+        )
+        self.assertEqual(updated_response.status_code, 302)
+        self.assertEqual(Score.objects.filter(student=self.student, assessment=self.assessment).count(), 1)
+        self.assertEqual(
+            Score.objects.get(student=self.student, assessment=self.assessment).marks_obtained, 10
+        )
+
+        dashboard_response = self.client.get(self.url)
+        rows = dashboard_response.context["rows"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["name"], "Demo Student")
+        self.assertAlmostEqual(rows[0]["latest"], 50)
+
+    def test_dashboard_excludes_scores_without_active_enrollment(self):
+        Score.objects.create(
+            student=self.student,
+            assessment=self.assessment,
+            marks_obtained=10,
+        )
+        unenrolled_student = Student.objects.create(full_name="Unenrolled Student")
+        Score.objects.create(
+            student=unenrolled_student,
+            assessment=self.assessment,
+            marks_obtained=20,
+        )
+
+        response = self.client.get(self.url)
+        rows = response.context["rows"]
+        self.assertEqual([row["name"] for row in rows], ["Demo Student"])
+        self.assertAlmostEqual(rows[0]["latest"], 50)
+
+    def test_marks_above_assessment_maximum_are_not_saved(self):
+        response = self.client.post(
+            self.url,
+            {"assessment_id": self.assessment.pk, f"marks_{self.student.pk}": "21"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Score.objects.exists())
+
+    def test_blank_submission_is_rejected(self):
+        response = self.client.post(self.url, {"assessment_id": self.assessment.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Score.objects.exists())
+
+
+class SignUpAndApproval(TestCase):
+    good = {"first_name": "Sita", "last_name": "Rai", "email": "Sita@School.edu.np",
+            "password1": "Kathmandu-2026-ok", "password2": "Kathmandu-2026-ok"}
+
+    def test_signup_page_loads_and_login_links_to_it(self):
+        self.assertEqual(self.client.get(reverse("signup")).status_code, 200)
+        self.assertContains(self.client.get(reverse("login")), reverse("signup"))
+
+    def test_signup_creates_inactive_teacher_account(self):
+        response = self.client.post(reverse("signup"), self.good)
+        self.assertRedirects(response, reverse("login"))
+        user = get_user_model().objects.get(email="sita@school.edu.np")      # stored in lower case
+        self.assertFalse(user.is_active)
+        self.assertTrue(user.check_password("Kathmandu-2026-ok"))
+        self.assertEqual(user.teacher.full_name, "Sita Rai")
+
+    def test_bad_email_is_rejected(self):
+        response = self.client.post(reverse("signup"), {**self.good, "email": "not-an-email"})
+        self.assertContains(response, "Enter a valid email address")
+        self.assertFalse(get_user_model().objects.filter(first_name="Sita").exists())
+
+    def test_duplicate_email_is_rejected_ignoring_case(self):
+        get_user_model().objects.create_user("a", "sita@school.edu.np", "x")
+        response = self.client.post(reverse("signup"), self.good)
+        self.assertContains(response, "already exists")
+
+    def test_password_rules(self):
+        mismatch = self.client.post(reverse("signup"), {**self.good, "password2": "Different-pass-9"})
+        self.assertContains(mismatch, "do not match")
+        simple = self.client.post(reverse("signup"), {**self.good, "password1": "1234", "password2": "1234"})
+        self.assertRedirects(simple, reverse("login"))
+
+    def test_pending_account_sees_approval_message_then_can_log_in(self):
+        self.client.post(reverse("signup"), self.good)
+        credentials = {"username": "sita@school.edu.np", "password": "Kathmandu-2026-ok"}
+        self.assertContains(self.client.post(reverse("login"), credentials), "waiting for administrator approval")
+        get_user_model().objects.filter(email="sita@school.edu.np").update(is_active=True)
+        self.assertRedirects(self.client.post(reverse("login"), credentials), "/", fetch_redirect_response=False)
+
+    def test_wrong_password_on_pending_account_gives_no_hint(self):
+        self.client.post(reverse("signup"), self.good)
+        response = self.client.post(reverse("login"), {"username": "sita@school.edu.np", "password": "wrong"})
+        self.assertNotContains(response, "waiting for administrator")
+
+
+class InternalMarksViewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username="admin-internal", email="admin-internal@example.com", password="pass"
+        )
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(grade=9, section="B")
+        self.subject, _ = Subject.objects.get_or_create(name="Science")
+        self.student = Student.objects.create(full_name="Rina Shrestha")
+        Enrollment.objects.create(student=self.student, school_class=self.cls, roll_no=1)
+
+    def test_internal_marks_populates_class_and_subject_dropdowns_and_creates_missing(self):
+        resp = self.client.get(reverse("internal_marks"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, str(self.cls))
+        self.assertContains(resp, self.subject.name)
+        self.assertEqual(resp.context["selected_class"], self.cls)
+        self.assertEqual(resp.context["selected_subject"], Subject.objects.first())
+
+        url = f"{reverse('internal_marks')}?class={self.cls.pk}&subject={self.subject.pk}"
+        post_resp = self.client.post(url)
+        self.assertEqual(post_resp.status_code, 302)
+        self.assertEqual(
+            Assessment.objects.filter(school_class=self.cls, subject=self.subject).count(),
+            AssessmentComponent.objects.filter(cdc_max_marks__gt=0).count(),
+        )
+        sheet_resp = self.client.get(url)
+        self.assertContains(sheet_resp, "Rina Shrestha")

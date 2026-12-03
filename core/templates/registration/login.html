@@ -1,17 +1,37 @@
 {% extends "core/base.html" %}
 {% block title %}Log in - CAS{% endblock %}
-{% block content %}
-<div class="card" style="max-width:380px;margin:40px auto;">
-  <h1>Welcome back</h1>
-  <p class="muted">Log in to continue</p>
-  {% if form.errors %}<p class="red">Wrong username or password. Please try again.</p>{% endif %}
-  <form method="post">
-    {% csrf_token %}
-    <label for="id_username">Username</label>
-    <input type="text" name="username" id="id_username" autofocus required style="width:100%;margin-bottom:12px;">
-    <label for="id_password">Password</label>
-    <input type="password" name="password" id="id_password" required style="width:100%;margin-bottom:16px;">
-    <button class="btn" type="submit" style="width:100%;">Log in</button>
-  </form>
-</div>
+{% block panel %}
+<h2>Welcome back</h2>
+<p class="sub">Log in to CAS</p>
+{% if form.non_field_errors %}<div class="alert bad" role="alert">{{ form.non_field_errors.0 }}</div>{% endif %}
+<form method="post" id="lf" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <label for="id_username">Email</label>
+  <div class="input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+      stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
+    </svg>
+    <input type="email" name="username" id="id_username" autocomplete="email" autofocus required
+      value="{{ form.username.value|default:'' }}" placeholder="name@school.edu.np">
+  </div>
+  <p class="err" id="e_u" {% if not form.username.errors %}hidden{% endif %}>{% if form.username.errors %}{{
+    form.username.errors.0 }}{% else %}Enter a valid email address.{% endif %}</p>
+  <label for="id_password">Password</label>
+  <div class="input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+      stroke-linejoin="round" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 018 0v4" />
+    </svg>
+    <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+    <button type="button" id="toggle" aria-label="Show or hide password">Show</button>
+  </div>
+  <p class="err" id="e_p" {% if not form.password.errors %}hidden{% endif %}>{% if form.password.errors %}{{
+    form.password.errors.0 }}{% else %}Please enter your password.{% endif %}</p>
+  <button class="btn" type="submit">Log in</button>
+</form>
+<p class="swap">New teacher? <a href="{% url 'signup' %}">Create an account</a></p>
 {% endblock %}

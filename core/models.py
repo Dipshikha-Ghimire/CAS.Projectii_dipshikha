@@ -103,8 +103,9 @@ class LearningResource(models.Model):
 # ---------- Assessment data ----------
 
 class AssessmentComponent(models.Model):
-    """The four CDC internal-assessment components (25 marks in total)."""
+    """One CDC internal-assessment component. Their marks add up to 25."""
     name = models.CharField(max_length=60, unique=True)
+    group = models.CharField(max_length=40, blank=True, help_text="Heading on the internal marks sheet")
     cdc_max_marks = models.PositiveSmallIntegerField()
     used_for_trajectory = models.BooleanField(
         default=False,

@@ -1,0 +1,56 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}Create account - CAS{% endblock %}
+{% block panel %}
+<h2>Create your account</h2>
+<form method="post" id="sf" novalidate>
+  {% csrf_token %}
+  <div class="row2">
+    <div>
+      <label for="id_first_name">First name</label>
+      <div class="input"><input type="text" name="first_name" id="id_first_name" autocomplete="given-name" required maxlength="60" value="{{ form.first_name.value|default:'' }}"></div>
+      <p class="err" id="e_f" {% if not form.first_name.errors %}hidden{% endif %}>{% if form.first_name.errors %}{{ form.first_name.errors.0 }}{% else %}Please enter your first name.{% endif %}</p>
+    </div>
+    <div>
+      <label for="id_last_name">Last name</label>
+      <div class="input"><input type="text" name="last_name" id="id_last_name" autocomplete="family-name" required maxlength="60" value="{{ form.last_name.value|default:'' }}"></div>
+      <p class="err" id="e_l" {% if not form.last_name.errors %}hidden{% endif %}>{% if form.last_name.errors %}{{ form.last_name.errors.0 }}{% else %}Please enter your last name.{% endif %}</p>
+    </div>
+  </div>
+  <label for="id_email">Email</label>
+  <div class="input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+    <input type="email" name="email" id="id_email" autocomplete="email" required value="{{ form.email.value|default:'' }}" placeholder="name@school.edu.np">
+  </div>
+  <p class="err" id="e_e" {% if not form.email.errors %}hidden{% endif %}>{% if form.email.errors %}{{ form.email.errors.0 }}{% else %}Enter a valid email address, for example name@school.edu.np.{% endif %}</p>
+  <label for="id_password1">Password</label>
+  <div class="input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+    <input type="password" name="password1" id="id_password1" autocomplete="new-password" required>
+    <button type="button" id="toggle" aria-label="Show or hide password">Show</button>
+  </div>
+  {% for e in form.password1.errors %}<p class="err">{{ e }}</p>{% endfor %}
+  <p class="err" id="e_p1" hidden>Please choose a password.</p>
+  <label for="id_password2">Confirm password</label>
+  <div class="input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+    <input type="password" name="password2" id="id_password2" autocomplete="new-password" required>
+  </div>
+  {% for e in form.password2.errors %}<p class="err">{{ e }}</p>{% endfor %}
+  <p class="err" id="e_p2" hidden>The two passwords do not match.</p>
+  <button class="btn" type="submit">Create account</button>
+</form>
+<p class="swap">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+{% endblock %}
+{% block scripts %}
+<script>
+var $=function(i){return document.getElementById(i)};
+$('toggle').addEventListener('click',function(){var s=$('id_password1').type==='password';$('id_password1').type=s?'text':'password';$('id_password2').type=s?'text':'password';this.textContent=s?'Hide':'Show';});
+$('sf').addEventListener('submit',function(e){
+  var ok=true;
+  function chk(cond,id){$(id).hidden=cond; if(!cond)ok=false;}
+  chk($('id_first_name').value.trim()!=='','e_f'); chk($('id_last_name').value.trim()!=='','e_l');
+  chk(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($('id_email').value.trim()),'e_e');
+  chk($('id_password1').value.length>0,'e_p1'); chk($('id_password1').value===$('id_password2').value,'e_p2');
+  if(!ok)e.preventDefault();});
+</script>
+{% endblock %}

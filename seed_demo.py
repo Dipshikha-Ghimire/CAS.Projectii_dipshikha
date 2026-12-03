@@ -36,7 +36,7 @@ def half(x):
 
 school_class, _ = SchoolClass.objects.get_or_create(grade=9, section="D")
 maths = Subject.objects.get(name="Mathematics")
-component = AssessmentComponent.objects.get(name="Terminal Performance")
+component = AssessmentComponent.objects.get(name="Terminal exam")
 
 # clear the old demo data
 Student.objects.filter(enrollments__school_class=school_class).delete()

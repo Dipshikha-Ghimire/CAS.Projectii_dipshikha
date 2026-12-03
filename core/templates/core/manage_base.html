@@ -1,0 +1,88 @@
+{% extends "core/base.html" %}
+{% block title %}Manage data - CAS{% endblock %}
+{% block content %}
+<style>
+  .tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 12px 0 16px;
+  }
+
+  .tabs a {
+    padding: 7px 14px;
+    border-radius: 99px;
+    background: #fff;
+    border: 1px solid var(--line);
+    color: var(--text);
+    text-decoration: none;
+    font-size: 14px;
+  }
+
+  .tabs a.on {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  .btn {
+    font: inherit;
+    font-weight: 600;
+  }
+
+  .btn-link {
+    display: inline-block;
+    text-decoration: none;
+  }
+
+  .btn-red {
+    background: var(--red);
+  }
+
+  .btn-light {
+    background: #eceff3;
+    color: var(--text);
+  }
+
+  .actions a {
+    margin-right: 12px;
+    font-size: 14px;
+  }
+
+  .field {
+    margin-bottom: 14px;
+    max-width: 460px;
+  }
+
+  .field input[type=text],
+  .field input[type=number],
+  .field input[type=date],
+  .field select {
+    width: 100%;
+  }
+
+  .field ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .field li label {
+    font-weight: 400;
+  }
+
+  .errorlist {
+    color: var(--red);
+    list-style: none;
+    padding: 0;
+    margin: 4px 0 0;
+    font-size: 13px;
+  }
+</style>
+<h1>Manage data</h1>
+<nav class="tabs">
+  {% for k, s in sections.items %}<a href="{% url 'manage_list' k %}" {% if k==key %}class="on" {% endif %}>{{ s.title
+    }}</a>{% endfor %}
+</nav>
+{% block manage %}{% endblock %}
+{% endblock %}

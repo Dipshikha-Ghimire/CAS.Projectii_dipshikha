@@ -1,0 +1,23 @@
+{% extends "core/manage_base.html" %}
+{% block manage %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+    <h2 style="margin:0">{{ sec.title }}</h2>
+    <a class="btn btn-link" href="{% url 'manage_add' key %}">+ Add</a>
+  </div>
+  {% if rows %}
+  <div class="tw"><table>
+    <tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}<th>Actions</th></tr>
+    {% for row in rows %}
+    <tr>
+      {% for c in row.cells %}<td>{{ c }}</td>{% endfor %}
+      <td class="actions">
+        {% if sec.can_edit %}<a href="{% url 'manage_edit' key row.obj.pk %}">Edit</a>{% endif %}
+        <a class="red" href="{% url 'manage_delete' key row.obj.pk %}">Delete</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">Nothing here yet. Click <b>+ Add</b>.</p>{% endif %}
+</div>
+{% endblock %}
