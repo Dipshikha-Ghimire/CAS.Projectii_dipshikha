@@ -6,14 +6,12 @@
 <form class="filters" method="get">
   <div><label for="class">Class</label>
     <select name="class" id="class">
-      {% for c in classes %}<option value="{{ c.pk }}" {% if c==selected_class %}selected{% endif %}>{{ c }}</option>{%
-      endfor %}
+      {% for c in classes %}<option value="{{ c.pk }}" {% if c == selected_class %}selected{% endif %}>{{ c }}</option>{% endfor %}
     </select>
   </div>
   <div><label for="subject">Subject</label>
     <select name="subject" id="subject">
-      {% for s in subjects %}<option value="{{ s.pk }}" {% if s==selected_subject %}selected{% endif %}>{{ s }}</option>
-      {% endfor %}
+      {% for s in subjects %}<option value="{{ s.pk }}" {% if s == selected_subject %}selected{% endif %}>{{ s }}</option>{% endfor %}
     </select>
   </div>
   <button class="btn" type="submit">Show</button>
@@ -32,7 +30,7 @@
       <select name="assessment" id="assessment" required>
         <option value="">Choose an assessment</option>
         {% for a in assessments %}
-        <option value="{{ a.pk }}" {% if a==selected_assessment %}selected{% endif %}>
+        <option value="{{ a.pk }}" {% if a == selected_assessment %}selected{% endif %}>
           {{ a.name }} - {{ a.component.name }} ({{ a.max_marks }} marks)
         </option>
         {% endfor %}
@@ -57,8 +55,7 @@
         <tr>
           <td>{{ row.roll_no }}</td>
           <td>{{ row.student.full_name }}</td>
-          <td>{{ row.field }}{% if row.field.errors %}<div class="red" role="alert">{{ row.field.errors }}</div>{% endif
-            %}</td>
+          <td>{{ row.field }}{% if row.field.errors %}<div class="red" role="alert">{{ row.field.errors }}</div>{% endif %}</td>
         </tr>
         {% endfor %}
       </table>

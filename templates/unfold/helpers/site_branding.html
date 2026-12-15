@@ -1,0 +1,15 @@
+<div id="site-name" class="flex items-center">
+    {% if site_dropdown %}
+        {{ site_header|default:_('Django administration') }}
+    {% else %}
+        <a href="{{ site_url|default:'/' }}">
+            {{ site_header|default:_('Django administration') }}
+        </a>
+    {% endif %}
+
+    {% if site_version %}
+        <span class="font-normal ms-1.5 text-xs text-subtle">
+            {{ site_version }}
+        </span>
+    {% endif %}
+</div>

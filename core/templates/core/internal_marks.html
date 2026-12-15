@@ -1,0 +1,62 @@
+{% extends "core/base.html" %}
+{% block title %}Internal marks - CAS{% endblock %}
+{% block content %}
+<style>
+  th.c, td.c { text-align:center; } td.tot { font-weight:700; white-space:nowrap; }
+  th.grp { text-align:center; background:#f3f4f6; color:var(--text); border-left:1px solid var(--line); }
+  .sheet th { font-size:12px; vertical-align:bottom; }
+  .dim { color:var(--gray); }
+</style>
+<h1>Internal marks (CDC, out of {{ max_total }})</h1>
+
+<form class="filters" method="get">
+  <div><label for="class">Class</label>
+    <select name="class" id="class">
+      {% for c in classes %}<option value="{{ c.pk }}" {% if c == selected_class %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select></div>
+  <div><label for="subject">Subject</label>
+    <select name="subject" id="subject">
+      {% for s in subjects %}<option value="{{ s.pk }}" {% if s == selected_subject %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select></div>
+  <button class="btn" type="submit">Show</button>
+</form>
+
+{% if not selected_class %}
+  <div class="card">No classes with students yet. Add them under <a href="{% url 'manage_list' 'students' %}">Manage data</a>.</div>
+{% else %}
+  {% if missing_components %}
+  <div class="note">
+    <b>{{ missing_components|length }}</b> component(s) have no assessment yet for this class and subject.
+    {% if can_edit %}
+    <form method="post" style="margin-top:8px">{% csrf_token %}
+      <button class="btn" type="submit">Create the missing CDC assessments</button>
+    </form>
+    {% else %}
+    <span class="muted">You can create them only for a class and subject you teach.</span>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="tw"><table class="sheet">
+      <tr>
+        <th rowspan="2">Roll</th><th rowspan="2">Student</th>
+        <th class="c" rowspan="2">Total / {{ max_total }}</th>
+        {% for g in groups %}<th class="grp" colspan="{{ g.span }}">{{ g.name }} ({{ g.marks }})</th>{% endfor %}
+      </tr>
+      <tr>
+        {% for c in components %}<th class="c">{{ c.name }}<br><span class="dim">/ {{ c.cdc_max_marks }}</span></th>{% endfor %}
+      </tr>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.roll }}</td><td>{{ r.name }}</td>
+        <td class="c tot">{{ r.total|floatformat:"-2" }}{% if r.missing %} <span class="dim" title="Some components have no marks yet">*</span>{% endif %}</td>
+        {% for v in r.cells %}<td class="c">{% if v == None %}<span class="dim">-</span>{% else %}{{ v|floatformat:"-2" }}{% endif %}</td>{% endfor %}
+      </tr>
+      {% empty %}
+      <tr><td colspan="20" class="muted">No active students in this class.</td></tr>
+      {% endfor %}
+    </table></div>
+  </div>
+{% endif %}
+{% endblock %}

@@ -81,8 +81,7 @@
 </style>
 <h1>Manage data</h1>
 <nav class="tabs">
-  {% for k, s in sections.items %}<a href="{% url 'manage_list' k %}" {% if k==key %}class="on" {% endif %}>{{ s.title
-    }}</a>{% endfor %}
+  {% for k, s in sections.items %}<a href="{% url 'manage_list' k %}" {% if k == key %}class="on"{% endif %}>{{ s.title }}</a>{% endfor %}
 </nav>
 {% block manage %}{% endblock %}
 {% endblock %}

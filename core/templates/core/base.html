@@ -327,6 +327,54 @@
       overflow-x: auto;
     }
 
+    .profile-menu {
+      position: relative;
+    }
+
+    .profile-menu summary {
+      list-style: none;
+      cursor: pointer;
+    }
+
+    .profile-menu summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .profile-dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      min-width: 170px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .08);
+      z-index: 20;
+    }
+
+    .profile-dropdown a,
+    .profile-dropdown button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      text-decoration: none;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .profile-dropdown a:hover,
+    .profile-dropdown button:hover {
+      background: #f3f4f6;
+    }
+
     @media (max-width:800px) {
       .cards {
         grid-template-columns: 1fr 1fr;
@@ -345,22 +393,30 @@
         Support</small></a>
     {% if user.is_authenticated %}
     <div class="header-actions">
-      {% if user.is_superuser %}<a class="nav-link" href="{% url 'approvals' %}">Teacher accounts</a>{% endif %}
       <a class="nav-link" href="{% url 'internal_marks' %}">Internal marks</a>
       <a class="nav-link" href="{% url 'manage_home' %}">Manage data</a>
-      <span class="icon-link avatar" title="Signed in as {{ user.get_username }}"
-        aria-label="Signed in as {{ user.get_username }}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-          stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="8" r="4"></circle>
-          <path d="M4 21a8 8 0 0 1 16 0"></path>
-        </svg>
-      </span>
-      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+      <details class="profile-menu">
+        <summary class="icon-link avatar" title="Signed in as {{ user.get_username }}"
+          aria-label="Profile menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M4 21a8 8 0 0 1 16 0"></path>
+          </svg>
+        </summary>
+        <div class="profile-dropdown">
+          <a href="{% url 'profile' %}">Profile</a>
+          <a href="{% url 'settings' %}">Settings</a>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+        </div>
+      </details>
     </div>
     {% endif %}
   </header>
-  <main>{% block content %}{% endblock %}</main>
+  <main>
+    {% for message in messages %}<div class="message{% if message.tags == 'error' %} error{% endif %}" role="status">{{ message }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
 </body>
 
 </html>

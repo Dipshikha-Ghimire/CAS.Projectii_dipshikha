@@ -1,9 +1,15 @@
 import random
+from datetime import date
 from statistics import mean
 
 import unittest
 
-from django.test import SimpleTestCase
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+
+from core.forms import EmailAuthenticationForm
+from core.models import Assessment, AssessmentComponent, Enrollment, SchoolClass, Score, Student, Subject
 
 # pandas and scipy are only used to double-check our own maths. On a computer where
 # Windows blocks their DLL files, those two checks are skipped and the rest still run.
@@ -318,3 +324,44 @@ class InternalMarksViewTests(TestCase):
         )
         sheet_resp = self.client.get(url)
         self.assertContains(sheet_resp, "Rina Shrestha")
+
+
+class ProfileMenuTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="teacher@example.com",
+            email="teacher@example.com",
+            password="old-password",
+            first_name="Sita",
+            last_name="Rai",
+        )
+        from core.models import Teacher
+        Teacher.objects.create(user=self.user, full_name="Sita Rai")
+        self.client.force_login(self.user)
+
+    def test_header_has_profile_dropdown_with_profile_settings_logout(self):
+        resp = self.client.get(reverse("dashboard"))
+        self.assertContains(resp, '<details class="profile-menu">')
+        self.assertContains(resp, reverse("profile"))
+        self.assertContains(resp, reverse("settings"))
+        self.assertContains(resp, reverse("logout"))
+
+    def test_profile_page_shows_name_email_and_role(self):
+        resp = self.client.get(reverse("profile"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Sita Rai")
+        self.assertContains(resp, "teacher@example.com")
+        self.assertContains(resp, "Teacher")
+
+    def test_settings_changes_password(self):
+        resp = self.client.post(
+            reverse("settings"),
+            {
+                "old_password": "old-password",
+                "new_password1": "new-password",
+                "new_password2": "new-password",
+            },
+        )
+        self.assertRedirects(resp, reverse("settings_done"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("new-password"))
