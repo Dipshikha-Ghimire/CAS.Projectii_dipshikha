@@ -1,14 +1,17 @@
 """Manage data: add, change and delete records inside CAS (no Django admin needed).
 
-One small set of views serves six "sections" (students, classes, subjects, topics,
-assessments, teaching). Each section is described once in SECTIONS below.
+Sections shown as tabs: Classes (with Grade 9 / Grade 10 -> students),
+Subjects (with Subject -> topics), Assessments, and My teaching.
+Only superusers can add/edit/delete classes, sections and subjects.
 """
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import ProtectedError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from .models import (Assessment, Enrollment, SchoolClass, Score, Student,
                      Subject, Teacher, TeachingAssignment, Topic)
@@ -18,8 +21,8 @@ from .views import log_audit, require_teacher
 # ---------- Forms ----------
 
 class StudentForm(forms.ModelForm):
-    """A student's name plus the class and roll number (stored as an Enrollment)."""
-    school_class = forms.ModelChoiceField(SchoolClass.objects.all(), label="Class")
+    """A student's name plus the class/section and roll number (stored as an Enrollment)."""
+    school_class = forms.ModelChoiceField(SchoolClass.objects.all(), label="Section")
     roll_no = forms.IntegerField(min_value=1, label="Roll number")
 
     class Meta:
@@ -27,8 +30,11 @@ class StudentForm(forms.ModelForm):
         fields = ["full_name"]
         labels = {"full_name": "Full name"}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, grade=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if grade is not None:
+            self.fields["school_class"].queryset = SchoolClass.objects.filter(grade=grade)
+            self.fields["school_class"].label_from_instance = lambda c: f"Section {c.section}"
         self.enrollment = None
         if self.instance.pk:
             self.enrollment = self.instance.enrollments.order_by("-academic_year").first()
@@ -78,7 +84,19 @@ class SubjectForm(forms.ModelForm):
 class TopicForm(forms.ModelForm):
     class Meta:
         model = Topic
-        fields = ["subject", "grade", "name"]
+        fields = ["grade", "name"]
+
+    def __init__(self, *args, subject=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.subject = subject
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        if self.subject is not None:
+            obj.subject = self.subject
+        if commit:
+            obj.save()
+        return obj
 
 
 class AssessmentForm(forms.ModelForm):
@@ -134,40 +152,24 @@ class TeachingForm(forms.ModelForm):
 
 # ---------- Sections ----------
 
-def _class_of(student):
-    enrollment = next(iter(student.enrollments.all()), None)
-    return enrollment.school_class if enrollment else "-"
-
-
-def _roll_of(student):
-    enrollment = next(iter(student.enrollments.all()), None)
-    return enrollment.roll_no if enrollment else "-"
-
-
 class Section:
-    def __init__(self, title, model, form, columns, queryset=None, can_edit=True, needs_user=False, hint=""):
+    def __init__(self, title, model, form, columns, queryset=None, can_edit=True,
+                 needs_user=False, superuser_only_write=False, hint=""):
         self.title, self.model, self.form, self.columns = title, model, form, columns
         self.queryset = queryset or (lambda request: model.objects.all())
-        self.can_edit, self.needs_user, self.hint = can_edit, needs_user, hint
+        self.can_edit, self.needs_user = can_edit, needs_user
+        self.superuser_only_write, self.hint = superuser_only_write, hint
 
 
 SECTIONS = {
-    "students": Section(
-        "Students", Student, StudentForm,
-        [("Name", lambda o: o.full_name),
-         ("Class", _class_of), ("Roll", _roll_of)],
-        queryset=lambda r: Student.objects.prefetch_related("enrollments__school_class"),
-        hint="Deleting a student also deletes that student's marks."),
     "classes": Section(
         "Classes", SchoolClass, SchoolClassForm,
-        [("Class", str)],
+        [("Grade", lambda o: f"Grade {o.grade}"), ("Section", lambda o: o.section)],
+        superuser_only_write=True,
         hint="A class that still has students cannot be deleted."),
     "subjects": Section(
-        "Subjects", Subject, SubjectForm, [("Subject", lambda o: o.name)]),
-    "topics": Section(
-        "Topics", Topic, TopicForm,
-        [("Topic", lambda o: o.name), ("Subject", lambda o: o.subject), ("Grade", lambda o: o.grade)],
-        queryset=lambda r: Topic.objects.select_related("subject")),
+        "Subjects", Subject, SubjectForm, [("Subject", lambda o: o.name)],
+        superuser_only_write=True),
     "assessments": Section(
         "Assessments", Assessment, AssessmentForm,
         [("Name", lambda o: o.name), ("Class", lambda o: o.school_class), ("Subject", lambda o: o.subject),
@@ -193,32 +195,60 @@ def _section(key):
     return SECTIONS[key]
 
 
+def _check_write(user, sec):
+    if sec.superuser_only_write and not user.is_superuser:
+        raise PermissionDenied
+
+
 def _describe(form):
     return "; ".join(f"{name}={value}" for name, value in form.cleaned_data.items())
 
 
-# ---------- Views ----------
+def _valid_grade(grade):
+    if grade not in (9, 10):
+        raise Http404("Grade not found")
+    return grade
+
+
+# ---------- Section Views ----------
 
 @login_required
 def manage_home(request):
     require_teacher(request.user)
-    return redirect("manage_list", section="students")
+    return redirect("manage_list", section="classes")
 
 
 @login_required
 def manage_list(request, section):
     require_teacher(request.user)
     sec = _section(section)
+    can_modify = (not sec.superuser_only_write) or request.user.is_superuser
     rows = [{"obj": obj, "cells": [fn(obj) for _, fn in sec.columns]} for obj in sec.queryset(request)]
-    return render(request, "core/manage_list.html", {
-        "sections": SECTIONS, "key": section, "sec": sec,
-        "headers": [h for h, _ in sec.columns], "rows": rows})
+    context = {
+        "sections": SECTIONS,
+        "key": section,
+        "sec": sec,
+        "can_modify": can_modify,
+        "headers": [h for h, _ in sec.columns],
+        "rows": rows,
+    }
+    if section == "classes":
+        context["grades"] = [
+            {
+                "grade": g,
+                "sections_count": SchoolClass.objects.filter(grade=g).count(),
+                "students_count": Enrollment.objects.filter(school_class__grade=g, is_active=True).count(),
+            }
+            for g in (9, 10)
+        ]
+    return render(request, "core/manage_list.html", context)
 
 
 @login_required
 def manage_edit(request, section, pk=None):
     require_teacher(request.user)
     sec = _section(section)
+    _check_write(request.user, sec)
     obj = get_object_or_404(sec.queryset(request), pk=pk) if pk else None
     if obj and not sec.can_edit:
         raise PermissionDenied
@@ -231,13 +261,15 @@ def manage_edit(request, section, pk=None):
         messages.success(request, "Changes saved." if obj else "Added successfully.")
         return redirect("manage_list", section=section)
     return render(request, "core/manage_form.html", {
-        "sections": SECTIONS, "key": section, "sec": sec, "form": form, "editing": obj})
+        "sections": SECTIONS, "key": section, "title": sec.title,
+        "form": form, "editing": obj, "cancel_url": reverse("manage_list", args=[section])})
 
 
 @login_required
 def manage_delete(request, section, pk):
     require_teacher(request.user)
     sec = _section(section)
+    _check_write(request.user, sec)
     obj = get_object_or_404(sec.queryset(request), pk=pk)
     if request.method == "POST":
         text, obj_id = str(obj), obj.pk
@@ -251,4 +283,106 @@ def manage_delete(request, section, pk):
             messages.success(request, f"Deleted '{text}'.")
         return redirect("manage_list", section=section)
     return render(request, "core/manage_delete.html", {
-        "sections": SECTIONS, "key": section, "sec": sec, "obj": obj})
+        "sections": SECTIONS, "key": section, "hint": sec.hint,
+        "obj": obj, "cancel_url": reverse("manage_list", args=[section])})
+
+
+# ---------- Grade -> Students ----------
+
+@login_required
+def grade_students(request, grade):
+    require_teacher(request.user)
+    _valid_grade(grade)
+    enrollments = (
+        Enrollment.objects.filter(school_class__grade=grade, is_active=True)
+        .select_related("student", "school_class")
+        .order_by("school_class__section", "roll_no", "student__full_name")
+    )
+    return render(request, "core/grade_students.html", {
+        "sections": SECTIONS,
+        "key": "classes",
+        "grade": grade,
+        "enrollments": enrollments,
+    })
+
+
+@login_required
+def grade_student_edit(request, grade, pk=None):
+    require_teacher(request.user)
+    _valid_grade(grade)
+    student = get_object_or_404(Student, pk=pk, enrollments__school_class__grade=grade) if pk else None
+    old = str(student) if student else ""
+    form = StudentForm(request.POST or None, instance=student, grade=grade)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save()
+        log_audit(request.user, "UPDATE" if student else "CREATE", "Student", saved.pk, old, _describe(form))
+        messages.success(request, "Changes saved." if student else "Added successfully.")
+        return redirect("grade_students", grade=grade)
+    return render(request, "core/manage_form.html", {
+        "sections": SECTIONS, "key": "classes", "title": f"Grade {grade} Student",
+        "form": form, "editing": student, "cancel_url": reverse("grade_students", args=[grade])})
+
+
+@login_required
+def grade_student_delete(request, grade, pk):
+    require_teacher(request.user)
+    _valid_grade(grade)
+    student = get_object_or_404(Student, pk=pk, enrollments__school_class__grade=grade)
+    if request.method == "POST":
+        text, obj_id = str(student), student.pk
+        student.delete()
+        log_audit(request.user, "DELETE", "Student", obj_id, old_value=text)
+        messages.success(request, f"Deleted '{text}'.")
+        return redirect("grade_students", grade=grade)
+    return render(request, "core/manage_delete.html", {
+        "sections": SECTIONS, "key": "classes",
+        "hint": "Deleting a student also deletes that student's marks.",
+        "obj": student, "cancel_url": reverse("grade_students", args=[grade])})
+
+
+# ---------- Subject -> Topics ----------
+
+@login_required
+def subject_topics(request, subject_id):
+    require_teacher(request.user)
+    subject = get_object_or_404(Subject, pk=subject_id)
+    topics = Topic.objects.filter(subject=subject).order_by("grade", "name")
+    return render(request, "core/subject_topics.html", {
+        "sections": SECTIONS,
+        "key": "subjects",
+        "subject": subject,
+        "topics": topics,
+    })
+
+
+@login_required
+def subject_topic_edit(request, subject_id, pk=None):
+    require_teacher(request.user)
+    subject = get_object_or_404(Subject, pk=subject_id)
+    topic = get_object_or_404(Topic, pk=pk, subject=subject) if pk else None
+    old = str(topic) if topic else ""
+    form = TopicForm(request.POST or None, instance=topic, subject=subject)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save()
+        log_audit(request.user, "UPDATE" if topic else "CREATE", "Topic", saved.pk, old, _describe(form))
+        messages.success(request, "Changes saved." if topic else "Added successfully.")
+        return redirect("subject_topics", subject_id=subject.pk)
+    return render(request, "core/manage_form.html", {
+        "sections": SECTIONS, "key": "subjects", "title": f"{subject.name} Topic",
+        "form": form, "editing": topic, "cancel_url": reverse("subject_topics", args=[subject.pk])})
+
+
+@login_required
+def subject_topic_delete(request, subject_id, pk):
+    require_teacher(request.user)
+    subject = get_object_or_404(Subject, pk=subject_id)
+    topic = get_object_or_404(Topic, pk=pk, subject=subject)
+    if request.method == "POST":
+        text, obj_id = str(topic), topic.pk
+        topic.delete()
+        log_audit(request.user, "DELETE", "Topic", obj_id, old_value=text)
+        messages.success(request, f"Deleted '{text}'.")
+        return redirect("subject_topics", subject_id=subject.pk)
+    return render(request, "core/manage_delete.html", {
+        "sections": SECTIONS, "key": "subjects", "hint": "",
+        "obj": topic, "cancel_url": reverse("subject_topics", args=[subject.pk])})

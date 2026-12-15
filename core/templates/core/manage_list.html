@@ -1,23 +1,43 @@
 {% extends "core/manage_base.html" %}
 {% block manage %}
+{% if grades %}
+<div class="card">
+  <h2>Grades</h2>
+  <div class="tw"><table>
+    <tr><th>Grade</th><th>Sections</th><th>Students</th></tr>
+    {% for g in grades %}
+    <tr>
+      <td><a href="{% url 'grade_students' g.grade %}"><b>Grade {{ g.grade }}</b></a></td>
+      <td>{{ g.sections_count }}</td>
+      <td>{{ g.students_count }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endif %}
+
 <div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-    <h2 style="margin:0">{{ sec.title }}</h2>
-    <a class="btn btn-link" href="{% url 'manage_add' key %}">+ Add</a>
+    <h2 style="margin:0">{% if key == "classes" %}Sections{% else %}{{ sec.title }}{% endif %}</h2>
+    {% if can_modify %}<a class="btn btn-link" href="{% url 'manage_add' key %}">+ Add</a>{% endif %}
   </div>
   {% if rows %}
   <div class="tw"><table>
-    <tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}<th>Actions</th></tr>
+    <tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}{% if can_modify %}<th>Actions</th>{% endif %}</tr>
     {% for row in rows %}
     <tr>
-      {% for c in row.cells %}<td>{{ c }}</td>{% endfor %}
+      {% for c in row.cells %}
+        <td>{% if key == "subjects" and forloop.first %}<a href="{% url 'subject_topics' row.obj.pk %}"><b>{{ c }}</b></a>{% else %}{{ c }}{% endif %}</td>
+      {% endfor %}
+      {% if can_modify %}
       <td class="actions">
         {% if sec.can_edit %}<a href="{% url 'manage_edit' key row.obj.pk %}">Edit</a>{% endif %}
         <a class="red" href="{% url 'manage_delete' key row.obj.pk %}">Delete</a>
       </td>
+      {% endif %}
     </tr>
     {% endfor %}
   </table></div>
-  {% else %}<p class="muted">Nothing here yet. Click <b>+ Add</b>.</p>{% endif %}
+  {% else %}<p class="muted">Nothing here yet.</p>{% endif %}
 </div>
 {% endblock %}

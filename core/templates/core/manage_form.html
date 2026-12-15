@@ -1,7 +1,7 @@
 {% extends "core/manage_base.html" %}
 {% block manage %}
 <div class="card">
-  <h2>{% if editing %}Change{% else %}Add{% endif %} - {{ sec.title }}</h2>
+  <h2>{% if editing %}Change{% else %}Add{% endif %} - {{ title }}</h2>
   <form method="post" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="red" role="alert">{{ form.non_field_errors }}</div>{% endif %}
@@ -14,7 +14,7 @@
     </div>
     {% endfor %}
     <button class="btn" type="submit">Save</button>
-    <a class="btn btn-light btn-link" href="{% url 'manage_list' key %}">Cancel</a>
+    <a class="btn btn-light btn-link" href="{{ cancel_url }}">Cancel</a>
   </form>
 </div>
 {% endblock %}

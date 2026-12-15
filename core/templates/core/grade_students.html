@@ -1,0 +1,28 @@
+{% extends "core/manage_base.html" %}
+{% block manage %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+    <div>
+      <h2 style="margin:0">Grade {{ grade }} - Students</h2>
+      <a class="muted" href="{% url 'manage_list' 'classes' %}">&larr; All classes</a>
+    </div>
+    <a class="btn btn-link" href="{% url 'grade_student_add' grade %}">+ Add student</a>
+  </div>
+  {% if enrollments %}
+  <div class="tw"><table>
+    <tr><th>Name</th><th>Section</th><th>Roll no</th><th>Actions</th></tr>
+    {% for e in enrollments %}
+    <tr>
+      <td>{{ e.student.full_name }}</td>
+      <td>{{ e.school_class.section }}</td>
+      <td>{{ e.roll_no }}</td>
+      <td class="actions">
+        <a href="{% url 'grade_student_edit' grade e.student.pk %}">Edit</a>
+        <a class="red" href="{% url 'grade_student_delete' grade e.student.pk %}">Delete</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No students in Grade {{ grade }} yet.</p>{% endif %}
+</div>
+{% endblock %}

@@ -3,12 +3,12 @@
 <div class="card">
   <h2>Delete this record?</h2>
   <p><b>{{ obj }}</b></p>
-  {% if sec.hint %}<p class="muted">{{ sec.hint }}</p>{% endif %}
+  {% if hint %}<p class="muted">{{ hint }}</p>{% endif %}
   <p>This cannot be undone.</p>
   <form method="post">
     {% csrf_token %}
     <button class="btn btn-red" type="submit">Yes, delete</button>
-    <a class="btn btn-light btn-link" href="{% url 'manage_list' key %}">Cancel</a>
+    <a class="btn btn-light btn-link" href="{{ cancel_url }}">Cancel</a>
   </form>
 </div>
 {% endblock %}

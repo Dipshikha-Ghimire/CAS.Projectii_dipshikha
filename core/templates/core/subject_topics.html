@@ -1,0 +1,27 @@
+{% extends "core/manage_base.html" %}
+{% block manage %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+    <div>
+      <h2 style="margin:0">{{ subject.name }} - Topics</h2>
+      <a class="muted" href="{% url 'manage_list' 'subjects' %}">&larr; All subjects</a>
+    </div>
+    <a class="btn btn-link" href="{% url 'subject_topic_add' subject.pk %}">+ Add topic</a>
+  </div>
+  {% if topics %}
+  <div class="tw"><table>
+    <tr><th>Topic</th><th>Grade</th><th>Actions</th></tr>
+    {% for t in topics %}
+    <tr>
+      <td>{{ t.name }}</td>
+      <td>Grade {{ t.grade }}</td>
+      <td class="actions">
+        <a href="{% url 'subject_topic_edit' subject.pk t.pk %}">Edit</a>
+        <a class="red" href="{% url 'subject_topic_delete' subject.pk t.pk %}">Delete</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No topics for {{ subject.name }} yet.</p>{% endif %}
+</div>
+{% endblock %}
