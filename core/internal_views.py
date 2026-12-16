@@ -181,6 +181,7 @@ def internal_marks(request):
             "name": enrollment.student.full_name,
             "cat_marks": cat_marks,
             "total": total,
+            "total_pct": round(min(100.0, total / 25.0 * 100.0), 1),
             "incomplete": incomplete,
         })
 

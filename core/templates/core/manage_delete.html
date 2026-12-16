@@ -5,7 +5,7 @@
   <p><b>{{ obj }}</b></p>
   {% if hint %}<p class="muted">{{ hint }}</p>{% endif %}
   <p>This cannot be undone.</p>
-  <form method="post">
+  <form method="post" onsubmit="return confirm('Delete this record?');">
     {% csrf_token %}
     <button class="btn btn-red" type="submit">Yes, delete</button>
     <a class="btn btn-light btn-link" href="{{ cancel_url }}">Cancel</a>

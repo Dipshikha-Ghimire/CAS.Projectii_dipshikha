@@ -63,7 +63,7 @@
           <td>{{ item.weight|floatformat:"-2" }}%</td>
           <td class="actions">
             <a href="{% url 'gradebook_item_edit' item.pk %}">Edit</a>
-            <a class="red" href="{% url 'gradebook_item_delete' item.pk %}">Delete</a>
+            <a class="red" href="{% url 'gradebook_item_delete' item.pk %}" onclick="return confirm('Delete this item?');">Delete</a>
           </td>
         </tr>
         {% endfor %}
@@ -92,6 +92,7 @@
         <td class="c tot">
           {{ r.total|floatformat:"-2" }}
           {% if r.incomplete %}<span class="badge b-amber">incomplete</span>{% endif %}
+          <div class="progress-bar"><div class="progress-fill" style="width:{{ r.total_pct }}%"></div></div>
         </td>
       </tr>
       {% empty %}

@@ -521,6 +521,70 @@ class MoodleHomeOverviewTests(TestCase):
         self.assertTrue(AuditLog.objects.filter(model_name="Score", action="CREATE").exists())
 
 
+class PolishTaskTests(TestCase):
+    def setUp(self):
+        from core.models import Teacher, Topic, TopicScore
+        self.Topic = Topic
+        self.TopicScore = TopicScore
+        self.user = get_user_model().objects.create_user(
+            "polish@example.com", "polish@example.com", "pass", first_name="Kamala"
+        )
+        Teacher.objects.create(user=self.user, full_name="Kamala Bhandari")
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(grade=9, section="C")
+        self.subject, _ = Subject.objects.get_or_create(name="Mathematics")
+        self.terminal = AssessmentComponent.objects.get(name="Terminal exam")
+
+        self.good_student = Student.objects.create(full_name="Good Student")
+        self.risk_student = Student.objects.create(full_name="Risk Student")
+        Enrollment.objects.create(student=self.good_student, school_class=self.cls, roll_no=1)
+        Enrollment.objects.create(student=self.risk_student, school_class=self.cls, roll_no=2)
+
+        self.topic = Topic.objects.create(subject=self.subject, grade=9, name="Algebra")
+        good_scores = [75, 78, 80, 82]
+        risk_scores = [85, 78, 70, 50]
+        for idx, (g, r) in enumerate(zip(good_scores, risk_scores), start=1):
+            a = Assessment.objects.create(
+                school_class=self.cls, subject=self.subject, component=self.terminal,
+                name=f"Unit {idx}", date=date(2026, 9, idx), max_marks=100, weight=25,
+            )
+            Score.objects.create(student=self.good_student, assessment=a, marks_obtained=g)
+            s_risk = Score.objects.create(student=self.risk_student, assessment=a, marks_obtained=r)
+            TopicScore.objects.create(score=s_risk, topic=self.topic, marks_obtained=2, max_marks=10)
+
+    def test_status_badge_mapping(self):
+        from core.services import map_status_badge
+        self.assertEqual(map_status_badge(an.NEEDS_ATTENTION)[:3], ("needs_attention", "Needs attention", "red"))
+        self.assertEqual(map_status_badge(an.PERSISTENTLY_LOW)[:3], ("watch", "Watch", "amber"))
+        self.assertEqual(map_status_badge(an.INSUFFICIENT)[:3], ("watch", "Watch", "amber"))
+        self.assertEqual(map_status_badge(an.STABLE)[:3], ("good", "Good", "green"))
+
+    def test_dashboard_status_filter_progress_bars_and_student_detail(self):
+        base_url = f"{reverse('dashboard')}?class={self.cls.pk}&subject={self.subject.pk}"
+        resp = self.client.get(base_url)
+        self.assertContains(resp, "marks entered 8 of 8")
+        self.assertContains(resp, "progress-bar")
+        self.assertContains(resp, "Needs attention")
+        self.assertContains(resp, "Good")
+
+        risk_resp = self.client.get(f"{base_url}&status=needs_attention")
+        self.assertEqual([r["name"] for r in risk_resp.context["rows"]], ["Risk Student"])
+
+        good_resp = self.client.get(f"{base_url}&status=good")
+        self.assertEqual([r["name"] for r in good_resp.context["rows"]], ["Good Student"])
+
+        watch_resp = self.client.get(f"{base_url}&status=watch")
+        self.assertEqual(watch_resp.context["rows"], [])
+        self.assertContains(watch_resp, "No students match this status filter.")
+
+        detail_url = f"{reverse('student_detail', args=[self.risk_student.pk])}?class={self.cls.pk}&subject={self.subject.pk}"
+        detail_resp = self.client.get(detail_url)
+        self.assertEqual(detail_resp.status_code, 200)
+        self.assertContains(detail_resp, "Needs attention")
+        self.assertContains(detail_resp, "Algebra")
+        self.assertContains(detail_resp, "<polyline")
+
+
 class ProfileMenuTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

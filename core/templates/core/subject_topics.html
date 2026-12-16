@@ -17,7 +17,7 @@
       <td>Grade {{ t.grade }}</td>
       <td class="actions">
         <a href="{% url 'subject_topic_edit' subject.pk t.pk %}">Edit</a>
-        <a class="red" href="{% url 'subject_topic_delete' subject.pk t.pk %}">Delete</a>
+        <a class="red" href="{% url 'subject_topic_delete' subject.pk t.pk %}" onclick="return confirm('Delete this topic?');">Delete</a>
       </td>
     </tr>
     {% endfor %}

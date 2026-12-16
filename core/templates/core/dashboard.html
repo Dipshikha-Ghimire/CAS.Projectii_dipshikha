@@ -29,6 +29,11 @@
   .view-switch { display:inline-flex; border:1px solid #d1d5db; border-radius:8px; overflow:hidden; }
   .view-switch a { padding:8px 12px; font-size:13px; text-decoration:none; color:var(--text); background:#fff; }
   .view-switch a.on { background:var(--accent); color:#fff; font-weight:600; }
+  .stat-link { text-decoration:none; color:inherit; display:block; transition:border-color .15s; }
+  .stat-link:hover { border-color:var(--accent); }
+  .stat-link.active { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  th.sort-col { cursor:pointer; user-select:none; }
+  th.sort-col:hover { color:var(--text); }
 </style>
 
 <h1>Teacher Dashboard</h1>
@@ -68,7 +73,7 @@
   </form>
 
   {% if not selected_class or not selected_subject %}
-    <p class="muted">No classes with enrolled students yet.</p>
+    <p class="muted">No classes with enrolled students yet. Add students under Manage data to get started.</p>
   {% else %}
     <div class="overview-grid {% if view_mode == 'list' %}list-view{% endif %}" id="overview-grid">
       {% for c in overview_cards %}
@@ -81,6 +86,10 @@
             <b>{{ c.title }}</b>
           </a>
           <div class="muted">{{ selected_class }} - {{ selected_subject }}</div>
+          <div class="muted" style="font-size:12.5px;margin-top:4px">
+            marks entered {{ c.marks_entered }} of {{ c.marks_total }}
+            <div class="progress-bar"><div class="progress-fill" style="width:{{ c.marks_pct }}%"></div></div>
+          </div>
           <div class="card-foot">
             <span>
               {{ c.item_count }} item{{ c.item_count|pluralize }} -
@@ -110,42 +119,99 @@
 </div>
 
 {% if selected_class and selected_subject %}
+<div class="cards">
+  <a class="card stat-link {% if not status_filter %}active{% endif %}" href="?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}#students">
+    <div class="n">{{ total_students }}</div><div class="l">All students</div>
+  </a>
+  <a class="card stat-link {% if status_filter == 'needs_attention' %}active{% endif %}" href="?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}&status=needs_attention#students">
+    <div class="n red">{{ needs_attention_count }}</div><div class="l">Needs attention</div>
+  </a>
+  <a class="card stat-link {% if status_filter == 'watch' %}active{% endif %}" href="?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}&status=watch#students">
+    <div class="n amber">{{ watch_count }}</div><div class="l">Watch</div>
+  </a>
+  <a class="card stat-link {% if status_filter == 'good' %}active{% endif %}" href="?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}&status=good#students">
+    <div class="n green">{{ good_count }}</div><div class="l">Good</div>
+  </a>
+</div>
+
 <div class="card" id="students">
-  <h2>Students</h2>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+    <h2 style="margin:0">Students{% if status_filter %} ({{ rows|length }}){% endif %}</h2>
+    <input type="search" id="student-search" placeholder="Search students">
+  </div>
   {% if rows %}
   <div class="tw">
-    <table>
-      <tr>
-        <th>Roll</th>
-        <th>Student</th>
-        <th>Latest</th>
-        <th>Assessments</th>
-      </tr>
-      {% for r in rows %}
-      <tr>
-        <td>{{ r.roll_no }}</td>
-        <td>{{ r.name }}</td>
-        <td>{% if r.latest != None %}{{ r.latest|floatformat:0 }}%{% else %}-{% endif %}</td>
-        <td>{{ r.n }}</td>
-      </tr>
-      {% endfor %}
+    <table id="student-table">
+      <thead>
+        <tr>
+          <th class="sort-col" data-col="0" data-type="num">Roll &#8597;</th>
+          <th class="sort-col" data-col="1" data-type="text">Student &#8597;</th>
+          <th class="sort-col" data-col="2" data-type="text">Status &#8597;</th>
+          <th class="sort-col" data-col="3" data-type="num">Latest &#8597;</th>
+          <th class="sort-col" data-col="4" data-type="num">Internal / 25 &#8597;</th>
+          <th class="sort-col" data-col="5" data-type="num">Assessments &#8597;</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr data-name="{{ r.name|lower }}">
+          <td data-val="{{ r.roll_no }}">{{ r.roll_no }}</td>
+          <td data-val="{{ r.name|lower }}"><a href="{% url 'student_detail' r.student_id %}?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}"><b>{{ r.name }}</b></a></td>
+          <td data-val="{{ r.status_order }}"><span class="badge b-{{ r.status_colour }}">{{ r.status_label }}</span></td>
+          <td data-val="{% if r.latest != None %}{{ r.latest }}{% else %}-1{% endif %}">{% if r.latest != None %}{{ r.latest|floatformat:0 }}%{% else %}-{% endif %}</td>
+          <td data-val="{{ r.internal_total }}">
+            {{ r.internal_total|floatformat:"-2" }} / 25
+            <div class="progress-bar"><div class="progress-fill" style="width:{{ r.internal_pct }}%"></div></div>
+          </td>
+          <td data-val="{{ r.n }}">{{ r.n }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
     </table>
   </div>
-  {% else %}<p class="muted">No active students in this class.</p>{% endif %}
+  {% else %}
+    <p class="muted">{% if status_filter %}No students match this status filter.{% else %}No active students in this class yet.{% endif %}</p>
+  {% endif %}
 </div>
 {% endif %}
 
 <script>
 (function(){
-  const search = document.getElementById('card-search');
+  const cardSearch = document.getElementById('card-search');
   const cards = document.querySelectorAll('#overview-grid article[data-title]');
-  if (!search) return;
-  search.addEventListener('input', () => {
-    const q = search.value.trim().toLowerCase();
-    cards.forEach(card => {
-      card.style.display = card.dataset.title.includes(q) ? '' : 'none';
+  if (cardSearch) {
+    cardSearch.addEventListener('input', () => {
+      const q = cardSearch.value.trim().toLowerCase();
+      cards.forEach(card => { card.style.display = card.dataset.title.includes(q) ? '' : 'none'; });
     });
-  });
+  }
+
+  const studentSearch = document.getElementById('student-search');
+  const table = document.getElementById('student-table');
+  if (studentSearch && table) {
+    const tbody = table.querySelector('tbody');
+    studentSearch.addEventListener('input', () => {
+      const q = studentSearch.value.trim().toLowerCase();
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.style.display = tr.dataset.name.includes(q) ? '' : 'none';
+      });
+    });
+
+    table.querySelectorAll('th.sort-col').forEach(th => {
+      let asc = true;
+      th.addEventListener('click', () => {
+        const col = parseInt(th.dataset.col, 10), type = th.dataset.type;
+        const trs = Array.from(tbody.querySelectorAll('tr'));
+        trs.sort((a, b) => {
+          const av = a.children[col].dataset.val, bv = b.children[col].dataset.val;
+          if (type === 'num') return asc ? parseFloat(av) - parseFloat(bv) : parseFloat(bv) - parseFloat(av);
+          return asc ? av.localeCompare(bv) : bv.localeCompare(av);
+        });
+        asc = !asc;
+        trs.forEach(tr => tbody.appendChild(tr));
+      });
+    });
+  }
 })();
 </script>
 {% endblock %}

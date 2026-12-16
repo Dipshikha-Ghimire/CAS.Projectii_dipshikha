@@ -5,6 +5,7 @@ from . import account_views, attendance_views, internal_views, manage_views, mar
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("student/<int:student_id>/", views.student_detail, name="student_detail"),
     path("accounts/signup/", account_views.signup, name="signup"),
     path("accounts/profile/", account_views.profile, name="profile"),
     path(

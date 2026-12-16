@@ -18,7 +18,7 @@
       <td>{{ e.roll_no }}</td>
       <td class="actions">
         <a href="{% url 'grade_student_edit' grade e.student.pk %}">Edit</a>
-        <a class="red" href="{% url 'grade_student_delete' grade e.student.pk %}">Delete</a>
+        <a class="red" href="{% url 'grade_student_delete' grade e.student.pk %}" onclick="return confirm('Delete this student?');">Delete</a>
       </td>
     </tr>
     {% endfor %}

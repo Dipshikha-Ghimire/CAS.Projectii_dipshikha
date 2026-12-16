@@ -9,7 +9,7 @@
   <h2>Delete this item?</h2>
   <p><b>{{ item }}</b></p>
   <p class="muted">Deleting an item also deletes its saved marks.</p>
-  <form method="post">
+  <form method="post" onsubmit="return confirm('Delete this item?');">
     {% csrf_token %}
     <button class="btn btn-red" type="submit">Yes, delete</button>
     <a class="btn btn-light" href="{{ cancel_url }}">Cancel</a>

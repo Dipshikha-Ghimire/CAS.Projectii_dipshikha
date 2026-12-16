@@ -32,7 +32,7 @@
       {% if can_modify %}
       <td class="actions">
         {% if sec.can_edit %}<a href="{% url 'manage_edit' key row.obj.pk %}">Edit</a>{% endif %}
-        <a class="red" href="{% url 'manage_delete' key row.obj.pk %}">Delete</a>
+        <a class="red" href="{% url 'manage_delete' key row.obj.pk %}" onclick="return confirm('Delete this record?');">Delete</a>
       </td>
       {% endif %}
     </tr>

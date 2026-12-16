@@ -39,7 +39,7 @@
       <td class="actions">
         <a href="{% url 'marks_entry' %}?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}&category={{ component.pk }}&item={{ item.pk }}">Enter marks</a>
         <a href="{% url 'gradebook_item_edit' item.pk %}">Edit</a>
-        <a class="red" href="{% url 'gradebook_item_delete' item.pk %}">Delete</a>
+        <a class="red" href="{% url 'gradebook_item_delete' item.pk %}" onclick="return confirm('Delete this item?');">Delete</a>
       </td>
     </tr>
     {% endfor %}
