@@ -1,0 +1,18 @@
+{% extends "core/base.html" %}
+{% block title %}Delete item - CAS{% endblock %}
+{% block content %}
+<style>
+  .btn-red { background:var(--red); }
+  .btn-light { background:#eceff3; color:var(--text); text-decoration:none; display:inline-block; }
+</style>
+<div class="card" style="max-width:480px">
+  <h2>Delete this item?</h2>
+  <p><b>{{ item }}</b></p>
+  <p class="muted">Deleting an item also deletes its saved marks.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-red" type="submit">Yes, delete</button>
+    <a class="btn btn-light" href="{{ cancel_url }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

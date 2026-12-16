@@ -1,13 +1,20 @@
 {% extends "core/base.html" %}
-{% block title %}Internal marks - CAS{% endblock %}
+{% block title %}Gradebook - CAS{% endblock %}
 {% block content %}
 <style>
-  th.c, td.c { text-align:center; } td.tot { font-weight:700; white-space:nowrap; }
-  th.grp { text-align:center; background:#f3f4f6; color:var(--text); border-left:1px solid var(--line); }
-  .sheet th { font-size:12px; vertical-align:bottom; }
+  .cat { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin-bottom:12px; }
+  .cat summary { cursor:pointer; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-weight:600; font-size:16px; list-style:none; }
+  .cat summary::-webkit-details-marker { display:none; }
+  .cat-body { margin-top:14px; }
+  .cat-bar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .actions a { margin-right:10px; font-size:14px; }
+  .btn-sm { padding:6px 12px; font-size:13px; text-decoration:none; display:inline-block; }
+  th.c, td.c { text-align:center; }
+  td.tot { font-weight:700; white-space:nowrap; }
   .dim { color:var(--gray); }
 </style>
-<h1>Internal marks (CDC, out of {{ max_total }})</h1>
+
+<h1>Gradebook ({{ max_total }} marks)</h1>
 
 <form class="filters" method="get">
   <div><label for="class">Class</label>
@@ -22,39 +29,73 @@
 </form>
 
 {% if not selected_class %}
-  <div class="card">No classes with students yet. Add them under <a href="{% url 'manage_list' 'students' %}">Manage data</a>.</div>
+  <div class="card">No classes with students yet.</div>
 {% else %}
-  {% if missing_components %}
-  <div class="note">
-    <b>{{ missing_components|length }}</b> component(s) have no assessment yet for this class and subject.
-    {% if can_edit %}
-    <form method="post" style="margin-top:8px">{% csrf_token %}
-      <button class="btn" type="submit">Create the missing CDC assessments</button>
-    </form>
-    {% else %}
-    <span class="muted">You can create them only for a class and subject you teach.</span>
-    {% endif %}
-  </div>
-  {% endif %}
+  {% for cat in categories %}
+  <details class="cat" {% if not cat.weight_ok %}open{% endif %}>
+    <summary>
+      <span>{{ cat.component.name }} - {{ cat.component.cdc_max_marks }} marks</span>
+      <span>
+        <span class="badge {% if cat.weight_ok %}b-green{% else %}b-amber{% endif %}">
+          Weight: {{ cat.weight_total|floatformat:"-2" }}%
+        </span>
+      </span>
+    </summary>
+    <div class="cat-body">
+      <div class="cat-bar">
+        <div>
+          {% if not cat.weight_ok %}
+            <span class="amber">Weights total {{ cat.weight_total|floatformat:"-2" }}% (should be 100%).</span>
+          {% else %}
+            <span class="muted">Weights total 100%.</span>
+          {% endif %}
+        </div>
+        <a class="btn btn-sm" href="{% url 'gradebook_item_add' cat.component.pk %}?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}">+ Add item</a>
+      </div>
+      {% if cat.items %}
+      <div class="tw"><table>
+        <tr><th>Name</th><th>Date</th><th>Full marks</th><th>Weight %</th><th>Actions</th></tr>
+        {% for item in cat.items %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{{ item.date }}</td>
+          <td>{{ item.max_marks|floatformat:"-2" }}</td>
+          <td>{{ item.weight|floatformat:"-2" }}%</td>
+          <td class="actions">
+            <a href="{% url 'gradebook_item_edit' item.pk %}">Edit</a>
+            <a class="red" href="{% url 'gradebook_item_delete' item.pk %}">Delete</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      {% else %}
+      <p class="muted">No items in {{ cat.component.name }} yet.</p>
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
 
-  <div class="card">
-    <div class="tw"><table class="sheet">
+  <div class="card" style="margin-top:16px">
+    <h2>Students</h2>
+    <div class="tw"><table>
       <tr>
-        <th rowspan="2">Roll</th><th rowspan="2">Student</th>
-        <th class="c" rowspan="2">Total / {{ max_total }}</th>
-        {% for g in groups %}<th class="grp" colspan="{{ g.span }}">{{ g.name }} ({{ g.marks }})</th>{% endfor %}
-      </tr>
-      <tr>
-        {% for c in components %}<th class="c">{{ c.name }}<br><span class="dim">/ {{ c.cdc_max_marks }}</span></th>{% endfor %}
+        <th>Roll</th>
+        <th>Student</th>
+        {% for c in category_headers %}<th class="c">{{ c.name }}<br><span class="dim">/ {{ c.cdc_max_marks }}</span></th>{% endfor %}
+        <th class="c">Total / {{ max_total }}</th>
       </tr>
       {% for r in rows %}
       <tr>
-        <td>{{ r.roll }}</td><td>{{ r.name }}</td>
-        <td class="c tot">{{ r.total|floatformat:"-2" }}{% if r.missing %} <span class="dim" title="Some components have no marks yet">*</span>{% endif %}</td>
-        {% for v in r.cells %}<td class="c">{% if v == None %}<span class="dim">-</span>{% else %}{{ v|floatformat:"-2" }}{% endif %}</td>{% endfor %}
+        <td>{{ r.roll }}</td>
+        <td><a href="{% url 'gradebook_student' r.student_id %}?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}"><b>{{ r.name }}</b></a></td>
+        {% for m in r.cat_marks %}<td class="c">{{ m|floatformat:"-2" }}</td>{% endfor %}
+        <td class="c tot">
+          {{ r.total|floatformat:"-2" }}
+          {% if r.incomplete %}<span class="badge b-amber">incomplete</span>{% endif %}
+        </td>
       </tr>
       {% empty %}
-      <tr><td colspan="20" class="muted">No active students in this class.</td></tr>
+      <tr><td colspan="7" class="muted">No active students in this class.</td></tr>
       {% endfor %}
     </table></div>
   </div>

@@ -1,0 +1,29 @@
+{% extends "core/base.html" %}
+{% block title %}{% if item %}Edit{% else %}Add{% endif %} item - CAS{% endblock %}
+{% block content %}
+<style>
+  .field { margin-bottom:14px; max-width:460px; }
+  .field input[type=text], .field input[type=number], .field input[type=date], .field select { width:100%; }
+  .field ul { list-style:none; margin:0; padding:0; }
+  .field li label { font-weight:400; display:flex; gap:8px; align-items:center; }
+  .errorlist { color:var(--red); list-style:none; padding:0; margin:4px 0 0; font-size:13px; }
+  .btn-light { background:#eceff3; color:var(--text); text-decoration:none; display:inline-block; }
+</style>
+<h1>{% if item %}Edit{% else %}Add{% endif %} item - {{ component.name }}</h1>
+<p class="muted">{{ school_class }} - {{ subject }}</p>
+<div class="card">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="red" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+    <div class="field">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {{ field.errors }}
+    </div>
+    {% endfor %}
+    <button class="btn" type="submit">Save</button>
+    <a class="btn btn-light" href="{{ cancel_url }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

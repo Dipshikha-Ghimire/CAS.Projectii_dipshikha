@@ -1,0 +1,85 @@
+{% extends "core/base.html" %}
+{% block title %}{{ category_title }} - CAS{% endblock %}
+{% block content %}
+<style>
+  .actions a { margin-right:10px; font-size:14px; }
+  .btn-sm { padding:6px 12px; font-size:13px; text-decoration:none; display:inline-block; }
+  .mi { width:84px; }
+</style>
+
+<h1>{{ category_title }} - {{ component.cdc_max_marks }} marks</h1>
+<p class="muted">{{ selected_class }} - {{ selected_subject }} &middot; <a href="{% url 'dashboard' %}?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}">&larr; Back to Dashboard</a></p>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+    <div>
+      <h2 style="margin:0">Items</h2>
+      {% if not weight_ok %}
+        <span class="red">Weights total {{ weight_total|floatformat:"-2" }}% (should be 100%).</span>
+      {% else %}
+        <span class="muted">Weights total 100%.</span>
+      {% endif %}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      {% if component.name == "Class participation" %}
+        <a class="btn btn-sm" style="background:#f3f4f6;color:var(--text)" href="{% url 'attendance' %}?class={{ selected_class.pk }}">Attendance table</a>
+      {% endif %}
+      <a class="btn btn-sm" href="{% url 'gradebook_item_add' component.pk %}?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}">+ Add item</a>
+    </div>
+  </div>
+  {% if items %}
+  <div class="tw"><table>
+    <tr><th>Name</th><th>Date</th><th>Full marks</th><th>Weight %</th><th>Actions</th></tr>
+    {% for item in items %}
+    <tr>
+      <td><a href="{% url 'marks_entry' %}?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}&category={{ component.pk }}&item={{ item.pk }}"><b>{{ item.name }}</b></a></td>
+      <td>{{ item.date }}</td>
+      <td>{{ item.max_marks|floatformat:"-2" }}</td>
+      <td>{{ item.weight|floatformat:"-2" }}%</td>
+      <td class="actions">
+        <a href="{% url 'marks_entry' %}?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}&category={{ component.pk }}&item={{ item.pk }}">Enter marks</a>
+        <a href="{% url 'gradebook_item_edit' item.pk %}">Edit</a>
+        <a class="red" href="{% url 'gradebook_item_delete' item.pk %}">Delete</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="muted">No items in {{ category_title }} yet.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Student marks ({{ category_title }})</h2>
+  {% if not items %}
+    <p class="muted">Add an item above to enter student marks.</p>
+  {% elif not can_enter_scores %}
+    <p class="muted">You can enter marks only for classes and subjects assigned to you.</p>
+  {% elif rows %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="tw"><table>
+        <tr>
+          <th>Roll</th>
+          <th>Student</th>
+          {% for item in items %}<th>{{ item.name }}<br><span class="muted">/ {{ item.max_marks|floatformat:"-2" }}</span></th>{% endfor %}
+          <th>Category / {{ component.cdc_max_marks }}</th>
+        </tr>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.roll }}</td>
+          <td>{{ r.student.full_name }}</td>
+          {% for c in r.cells %}
+          <td><input class="mi" type="number" step="0.5" min="0" max="{{ c.item.max_marks }}" name="score_{{ r.student.pk }}_{{ c.item.pk }}" value="{% if c.value != None %}{{ c.value|floatformat:'-2' }}{% endif %}"></td>
+          {% endfor %}
+          <td><b>{{ r.cat_marks|floatformat:"-2" }}</b>{% if r.incomplete %} <span class="badge b-amber">incomplete</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      <button class="btn" type="submit" style="margin-top:14px">Save marks</button>
+    </form>
+  {% else %}
+    <p class="muted">No active students in this class.</p>
+  {% endif %}
+</div>
+{% endblock %}

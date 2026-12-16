@@ -1,0 +1,41 @@
+{% extends "core/base.html" %}
+{% block title %}{{ student.full_name }} - Gradebook - CAS{% endblock %}
+{% block content %}
+<h1>{{ student.full_name }}</h1>
+<p class="muted">{{ school_class }} - {{ subject }} &middot; <a href="{{ back_url }}">&larr; Back to Gradebook</a></p>
+
+<div class="card">
+  <p style="margin:0">
+    <b>Internal total:</b> {{ total|floatformat:"-2" }} / {{ max_total }}
+    {% if incomplete %}<span class="badge b-amber">incomplete</span>{% endif %}
+  </p>
+</div>
+
+{% for b in breakdown %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+    <h2 style="margin:0">{{ b.category.name }}</h2>
+    <span>
+      <b>{{ b.marks|floatformat:"-2" }} / {{ b.category.cdc_max_marks }}</b>
+      {% if b.incomplete %}<span class="badge b-amber">incomplete</span>{% endif %}
+    </span>
+  </div>
+  {% if b.items %}
+  <div class="tw"><table>
+    <tr><th>Item</th><th>Date</th><th>Weight %</th><th>Score</th><th>Weighted marks</th></tr>
+    {% for it in b.items %}
+    <tr>
+      <td>{{ it.name }}</td>
+      <td>{{ it.date }}</td>
+      <td>{{ it.weight|floatformat:"-2" }}%</td>
+      <td>{% if it.raw != None %}{{ it.raw|floatformat:"-2" }} / {{ it.max_marks|floatformat:"-2" }}{% else %}<span class="muted">Missing (0)</span>{% endif %}</td>
+      <td>{% if it.weighted != None %}{{ it.weighted|floatformat:"-2" }}{% else %}0{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="muted">No items in this category yet.</p>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

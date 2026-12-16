@@ -1,0 +1,79 @@
+{% extends "core/base.html" %}
+{% block title %}Marks entry - CAS{% endblock %}
+{% block content %}
+<h1>Marks entry</h1>
+
+<form class="filters" method="get">
+  <div><label for="class">Class</label>
+    <select name="class" id="class" onchange="this.form.submit()">
+      {% for c in classes %}<option value="{{ c.pk }}" {% if c == selected_class %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select></div>
+  <div><label for="subject">Subject</label>
+    <select name="subject" id="subject" onchange="this.form.submit()">
+      {% for s in subjects %}<option value="{{ s.pk }}" {% if s == selected_subject %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select></div>
+  <div><label for="category">Category</label>
+    <select name="category" id="category" onchange="this.form.submit()">
+      {% for cat in categories %}<option value="{{ cat.pk }}" {% if cat == selected_category %}selected{% endif %}>{{ cat.name }}</option>{% endfor %}
+    </select></div>
+  <div><label for="item">Item</label>
+    <select name="item" id="item" onchange="this.form.submit()">
+      {% for it in items %}<option value="{{ it.pk }}" {% if it == selected_item %}selected{% endif %}>{{ it.name }} ({{ it.max_marks|floatformat:"-2" }})</option>{% endfor %}
+    </select></div>
+  <button class="btn" type="submit">Show</button>
+</form>
+
+{% if not selected_class or not selected_subject %}
+  <div class="card">No classes or subjects available yet.</div>
+{% elif not can_enter_scores %}
+  <div class="card"><p class="muted">You can enter marks only for classes and subjects assigned to you.</p></div>
+{% elif not selected_item %}
+  <div class="card"><p class="muted">No items in {{ selected_category.name }} for {{ selected_class }} - {{ selected_subject }}. Add one in <a href="{% url 'internal_marks' %}?class={{ selected_class.pk }}&subject={{ selected_subject.pk }}">Gradebook</a>.</p></div>
+{% else %}
+  <div class="card">
+    <h2>{{ selected_item.name }} (Full marks: {{ selected_item.max_marks|floatformat:"-2" }})</h2>
+    {% if score_rows %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="item_id" value="{{ selected_item.pk }}">
+      {% if score_form.non_field_errors %}<div class="red" role="alert">{{ score_form.non_field_errors }}</div>{% endif %}
+      <div class="tw"><table>
+        <tr><th>Roll</th><th>Student</th><th>Marks / {{ selected_item.max_marks|floatformat:"-2" }}</th><th>Percentage</th></tr>
+        {% for row in score_rows %}
+        <tr>
+          <td>{{ row.roll_no }}</td>
+          <td>{{ row.student.full_name }}</td>
+          <td>{{ row.field }}{% if row.field.errors %}<div class="red" role="alert">{{ row.field.errors }}</div>{% endif %}</td>
+          <td class="pct-cell">{% if row.pct != None %}{{ row.pct }}%{% else %}-{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      <button class="btn" type="submit" style="margin-top:14px">Save marks</button>
+    </form>
+    {% else %}
+    <p class="muted">No active students in this class.</p>
+    {% endif %}
+  </div>
+
+  <script>
+  (function(){
+    const maxMarks = parseFloat("{{ selected_item.max_marks }}");
+    document.querySelectorAll('input.mark-input').forEach(input => {
+      const pctCell = input.closest('tr').querySelector('.pct-cell');
+      input.addEventListener('input', () => {
+        const raw = input.value.trim();
+        if (raw === '') { pctCell.textContent = '-'; pctCell.classList.remove('red'); return; }
+        const val = parseFloat(raw);
+        if (isNaN(val) || val < 0 || val > maxMarks) {
+          pctCell.textContent = 'Invalid';
+          pctCell.classList.add('red');
+        } else {
+          pctCell.textContent = ((val / maxMarks) * 100).toFixed(1) + '%';
+          pctCell.classList.remove('red');
+        }
+      });
+    });
+  })();
+  </script>
+{% endif %}
+{% endblock %}

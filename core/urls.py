@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
-from . import account_views, internal_views, manage_views, views
+from . import account_views, attendance_views, internal_views, manage_views, marks_views, views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
@@ -22,7 +22,14 @@ urlpatterns = [
         ),
         name="settings_done",
     ),
-    path("internal/", internal_views.internal_marks, name="internal_marks"),
+    path("gradebook/", internal_views.internal_marks, name="internal_marks"),
+    path("gradebook/category/<int:component_id>/", internal_views.category_detail, name="category_detail"),
+    path("gradebook/category/<int:component_id>/add/", internal_views.gradebook_item_edit, name="gradebook_item_add"),
+    path("gradebook/item/<int:pk>/edit/", internal_views.gradebook_item_edit, name="gradebook_item_edit"),
+    path("gradebook/item/<int:pk>/delete/", internal_views.gradebook_item_delete, name="gradebook_item_delete"),
+    path("gradebook/student/<int:student_id>/", internal_views.gradebook_student, name="gradebook_student"),
+    path("attendance/", attendance_views.attendance_view, name="attendance"),
+    path("marks/", marks_views.marks_entry, name="marks_entry"),
     path("manage/", manage_views.manage_home, name="manage_home"),
     path("manage/classes/grade/<int:grade>/", manage_views.grade_students, name="grade_students"),
     path("manage/classes/grade/<int:grade>/students/add/", manage_views.grade_student_edit, name="grade_student_add"),

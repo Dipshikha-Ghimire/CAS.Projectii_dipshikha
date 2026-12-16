@@ -63,3 +63,22 @@ def intervention_recovery(intervention):
         if a.date < intervention.start_date:
             start_index = len(mine)          # assessments before the start date
     return analytics.recovery(mine, class_means, start_index, setting.recovery_window)
+
+
+def calculate_category_marks(items, score_lookup, student_id, category_max_marks):
+    """Compute a student's marks in one category and whether any item score is missing.
+
+    Category marks = category_max_marks * sum over items of (weight / 100 * score / item_max_marks).
+    A missing score counts as 0 and marks the category incomplete.
+    """
+    if not items:
+        return 0.0, True
+    weighted_ratio = 0.0
+    incomplete = False
+    for item in items:
+        raw_marks = score_lookup.get((student_id, item.pk))
+        if raw_marks is None:
+            incomplete = True
+            continue
+        weighted_ratio += (item.weight / 100.0) * (raw_marks / item.max_marks)
+    return round(category_max_marks * weighted_ratio, 2), incomplete

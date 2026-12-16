@@ -340,17 +340,52 @@
       display: none;
     }
 
+    .profile-trigger {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px 4px 4px;
+      border-radius: 99px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .profile-trigger:hover {
+      background: #f3f4f6;
+    }
+
+    .avatar-circle {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
     .profile-dropdown {
       position: absolute;
       right: 0;
       top: calc(100% + 8px);
-      min-width: 170px;
+      min-width: 180px;
       background: #fff;
       border: 1px solid var(--line);
       border-radius: 10px;
       padding: 6px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, .08);
       z-index: 20;
+    }
+
+    .menu-divider {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 6px 4px;
     }
 
     .profile-dropdown a,
@@ -393,20 +428,33 @@
         Support</small></a>
     {% if user.is_authenticated %}
     <div class="header-actions">
-      <a class="nav-link" href="{% url 'internal_marks' %}">Internal marks</a>
+      <a class="nav-link" href="{% url 'internal_marks' %}">Gradebook</a>
+      <a class="nav-link" href="{% url 'marks_entry' %}">Marks entry</a>
+      <a class="nav-link" href="{% url 'attendance' %}">Attendance</a>
       <a class="nav-link" href="{% url 'manage_home' %}">Manage data</a>
+      <a class="icon-link" href="{% url 'dashboard' %}#students" aria-label="View student alerts"
+        title="Student alerts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+          <path d="M10 21h4"></path>
+        </svg>
+        {% if notification_count %}<span class="notification-count">{{ notification_count }}</span>{% endif %}
+      </a>
       <details class="profile-menu">
-        <summary class="icon-link avatar" title="Signed in as {{ user.get_username }}"
-          aria-label="Profile menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="8" r="4"></circle>
-            <path d="M4 21a8 8 0 0 1 16 0"></path>
+        <summary class="profile-trigger" title="Signed in as {{ user.get_username }}" aria-label="Profile menu">
+          <span class="avatar-circle">{{ user.first_name|default:user.get_username|slice:":1"|upper }}</span>
+          <span>{{ user.first_name|default:user.get_username }}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
         </summary>
         <div class="profile-dropdown">
           <a href="{% url 'profile' %}">Profile</a>
-          <a href="{% url 'settings' %}">Settings</a>
+          <a href="{% url 'internal_marks' %}">Grades</a>
+          <a href="{% url 'settings' %}">Preferences</a>
+          <hr class="menu-divider">
           <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
         </div>
       </details>
@@ -414,7 +462,11 @@
     {% endif %}
   </header>
   <main>
-    {% for message in messages %}<div class="message{% if message.tags == 'error' %} error{% endif %}" role="status">{{ message }}</div>{% endfor %}
+    {% for message in messages %}
+    <div class="message{% if message.tags == 'error' %} error{% endif %}" role="status">
+      {{ message }}
+    </div>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
 </body>

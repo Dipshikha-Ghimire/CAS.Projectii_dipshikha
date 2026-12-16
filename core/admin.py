@@ -20,7 +20,7 @@ class EnrollmentAdmin(ModelAdmin):
 
 @admin.register(Assessment)
 class AssessmentAdmin(ModelAdmin):
-    list_display = ("name", "subject", "school_class", "component", "date", "max_marks")
+    list_display = ("name", "subject", "school_class", "component", "date", "max_marks", "weight")
     list_filter = ("school_class", "subject", "component")
 
 

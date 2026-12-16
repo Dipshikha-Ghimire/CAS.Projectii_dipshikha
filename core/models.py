@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -123,6 +123,11 @@ class Assessment(models.Model):
     name = models.CharField(max_length=100, help_text="e.g. Unit Test 2")
     date = models.DateField()
     max_marks = models.FloatField(validators=[MinValueValidator(1)], help_text="Full marks of this assessment")
+    weight = models.FloatField(
+        default=100.0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text="Percentage weight within this category (0-100)",
+    )
     topics = models.ManyToManyField(Topic, blank=True, help_text="Units or chapters covered")
 
     class Meta:
@@ -272,3 +277,19 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"{self.timestamp:%Y-%m-%d %H:%M} {self.action} {self.model_name} #{self.object_id}"
+
+
+class AttendanceRecord(models.Model):
+    """Stores a student's attendance days in a class so the Attendance page can prefill."""
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="attendance_records")
+    school_class = models.ForeignKey(SchoolClass, on_delete=models.CASCADE, related_name="attendance_records")
+    days_present = models.PositiveIntegerField()
+    total_days = models.PositiveIntegerField()
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("student", "school_class")
+
+    def __str__(self):
+        return f"{self.student.full_name} - {self.school_class}: {self.days_present}/{self.total_days}"

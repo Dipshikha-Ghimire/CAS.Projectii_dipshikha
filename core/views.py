@@ -11,6 +11,7 @@ from django.urls import reverse
 from .forms import ScoreEntryForm
 from .models import (
     Assessment,
+    AssessmentComponent,
     AuditLog,
     Enrollment,
     SchoolClass,
@@ -18,6 +19,13 @@ from .models import (
     Subject,
     TeachingAssignment,
 )
+
+CATEGORY_CARDS = [
+    ("Class participation", "Class participation & Attendance", "band-amber", True),
+    ("Practical", "Practical", "band-blue", False),
+    ("Project work", "Project work", "band-grey", False),
+    ("Terminal exam", "Terminal exam", "band-pink", False),
+]
 
 
 def require_teacher(user):
@@ -163,8 +171,47 @@ def dashboard(request):
             "n": len(student_scores),
         })
 
+    q = request.GET.get("q", "").strip()
+    sort_by = request.GET.get("sort", "default")
+    view_mode = request.GET.get("view", "card")
+    if view_mode not in ("card", "list"):
+        view_mode = "card"
+
+    categories_by_name = {
+        c.name: c
+        for c in AssessmentComponent.objects.filter(name__in=[name for name, _, _, _ in CATEGORY_CARDS])
+    }
+    items_by_comp = {}
+    for a in assessments:
+        items_by_comp.setdefault(a.component_id, []).append(a)
+
+    overview_cards = []
+    for comp_name, title, band_class, is_part in CATEGORY_CARDS:
+        comp = categories_by_name.get(comp_name)
+        if comp is None:
+            continue
+        cat_items = items_by_comp.get(comp.pk, [])
+        weight_total = round(sum(i.weight for i in cat_items), 2)
+        if q and q.lower() not in title.lower():
+            continue
+        overview_cards.append({
+            "component": comp,
+            "title": title,
+            "band_class": band_class,
+            "is_participation": is_part,
+            "item_count": len(cat_items),
+            "weight_total": weight_total,
+            "weight_ok": abs(weight_total - 100.0) <= 0.01,
+        })
+    if sort_by == "name":
+        overview_cards.sort(key=lambda c: c["title"].lower())
+
     context.update({
         "rows": rows,
+        "overview_cards": overview_cards,
+        "q": q,
+        "sort_by": sort_by,
+        "view_mode": view_mode,
         "assessments": assessments,
         "selected_assessment": selected_assessment,
         "can_enter_scores": can_enter_scores,

@@ -1,0 +1,68 @@
+{% extends "core/base.html" %}
+{% block title %}Attendance - CAS{% endblock %}
+{% block content %}
+<h1>Attendance</h1>
+
+<form class="filters" method="get">
+  <div><label for="class">Class</label>
+    <select name="class" id="class">
+      {% for c in classes %}<option value="{{ c.pk }}" {% if c == selected_class %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select></div>
+  <button class="btn" type="submit">Show</button>
+</form>
+
+{% if not selected_class %}
+  <div class="card">No classes with enrolled students yet.</div>
+{% else %}
+<div class="card">
+  {% if rows %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="tw"><table>
+      <tr><th>Roll</th><th>Student</th><th>Days present</th><th>Total school days</th><th>Percentage</th><th>Marks / 1</th></tr>
+      {% for r in rows %}
+      <tr data-row="{{ r.student.pk }}">
+        <td>{{ r.roll }}</td>
+        <td>{{ r.student.full_name }}</td>
+        <td><input class="mark-input att-p" type="number" min="0" name="present_{{ r.student.pk }}" value="{{ r.days_present }}"></td>
+        <td><input class="mark-input att-t" type="number" min="1" name="total_{{ r.student.pk }}" value="{{ r.total_days }}"></td>
+        <td class="att-pct">{% if r.percentage != None %}{{ r.percentage|floatformat:"-2" }}%{% else %}-{% endif %}</td>
+        <td class="att-marks">{% if r.marks != None %}{{ r.marks|floatformat:"-2" }}{% else %}-{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    <button class="btn" type="submit" style="margin-top:14px">Save attendance</button>
+  </form>
+  {% else %}
+  <p class="muted">No active students in this class.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<script>
+(function(){
+  const thresholds = [[90, 1], [85, 0.75], [80, 0.5], [75, 0.25]];
+  function calcMarks(pct) {
+    for (const [minPct, m] of thresholds) if (pct >= minPct) return m;
+    return 0;
+  }
+  document.querySelectorAll('tr[data-row]').forEach(row => {
+    const pEl = row.querySelector('.att-p'), tEl = row.querySelector('.att-t');
+    const pctEl = row.querySelector('.att-pct'), mEl = row.querySelector('.att-marks');
+    function update() {
+      const p = parseFloat(pEl.value), t = parseFloat(tEl.value);
+      if (!isNaN(p) && !isNaN(t) && t > 0 && p >= 0 && p <= t) {
+        const pct = (p / t) * 100;
+        pctEl.textContent = pct.toFixed(1) + '%';
+        mEl.textContent = calcMarks(pct);
+      } else {
+        pctEl.textContent = '-';
+        mEl.textContent = '-';
+      }
+    }
+    pEl.addEventListener('input', update);
+    tEl.addEventListener('input', update);
+  });
+})();
+</script>
+{% endblock %}

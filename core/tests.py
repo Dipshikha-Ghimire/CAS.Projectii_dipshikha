@@ -9,7 +9,7 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from core.forms import EmailAuthenticationForm
-from core.models import Assessment, AssessmentComponent, Enrollment, SchoolClass, Score, Student, Subject
+from core.models import Assessment, AssessmentComponent, AuditLog, Enrollment, SchoolClass, Score, Student, Subject
 
 # pandas and scipy are only used to double-check our own maths. On a computer where
 # Windows blocks their DLL files, those two checks are skipped and the rest still run.
@@ -307,23 +307,218 @@ class InternalMarksViewTests(TestCase):
         self.student = Student.objects.create(full_name="Rina Shrestha")
         Enrollment.objects.create(student=self.student, school_class=self.cls, roll_no=1)
 
-    def test_internal_marks_populates_class_and_subject_dropdowns_and_creates_missing(self):
-        resp = self.client.get(reverse("internal_marks"))
+    def test_four_cdc_categories_and_trajectory_flag(self):
+        cats = {c.name: (c.cdc_max_marks, c.used_for_trajectory) for c in AssessmentComponent.objects.all()}
+        self.assertEqual(
+            cats,
+            {
+                "Class participation": (3, False),
+                "Practical": (8, False),
+                "Project work": (8, False),
+                "Terminal exam": (6, True),
+            },
+        )
+
+    def test_gradebook_item_crud_weight_validation_and_student_breakdown(self):
+        url = f"{reverse('internal_marks')}?class={self.cls.pk}&subject={self.subject.pk}"
+        resp = self.client.get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, str(self.cls))
         self.assertContains(resp, self.subject.name)
-        self.assertEqual(resp.context["selected_class"], self.cls)
-        self.assertEqual(resp.context["selected_subject"], Subject.objects.first())
+        self.assertContains(resp, "Class participation - 3 marks")
+        self.assertContains(resp, "Practical - 8 marks")
+        self.assertContains(resp, "Project work - 8 marks")
+        self.assertContains(resp, "Terminal exam - 6 marks")
+        self.assertContains(resp, "Rina Shrestha")
+        self.assertContains(resp, "incomplete")
 
-        url = f"{reverse('internal_marks')}?class={self.cls.pk}&subject={self.subject.pk}"
-        post_resp = self.client.post(url)
-        self.assertEqual(post_resp.status_code, 302)
-        self.assertEqual(
-            Assessment.objects.filter(school_class=self.cls, subject=self.subject).count(),
-            AssessmentComponent.objects.filter(cdc_max_marks__gt=0).count(),
+        project_cat = AssessmentComponent.objects.get(name="Project work")
+        add_url = f"{reverse('gradebook_item_add', args=[project_cat.pk])}?class={self.cls.pk}&subject={self.subject.pk}"
+        self.assertRedirects(
+            self.client.post(add_url, {"name": "Project 1", "date": "2026-10-01", "max_marks": 20, "weight": 60}),
+            url,
         )
+        bad_resp = self.client.post(
+            add_url, {"name": "Project 2", "date": "2026-10-10", "max_marks": 20, "weight": 50}
+        )
+        self.assertContains(bad_resp, "cannot exceed 100%")
+
+        self.assertRedirects(
+            self.client.post(add_url, {"name": "Project 2", "date": "2026-10-10", "max_marks": 10, "weight": 40}),
+            url,
+        )
+        p1 = Assessment.objects.get(name="Project 1", school_class=self.cls, subject=self.subject)
+        p2 = Assessment.objects.get(name="Project 2", school_class=self.cls, subject=self.subject)
+        Score.objects.create(student=self.student, assessment=p1, marks_obtained=15)  # 60% * 15/20 = 0.45
+        Score.objects.create(student=self.student, assessment=p2, marks_obtained=10)  # 40% * 10/10 = 0.40 -> 8 * 0.85 = 6.8
+
         sheet_resp = self.client.get(url)
-        self.assertContains(sheet_resp, "Rina Shrestha")
+        self.assertContains(sheet_resp, "6.8")
+
+        breakdown_url = f"{reverse('gradebook_student', args=[self.student.pk])}?class={self.cls.pk}&subject={self.subject.pk}"
+        breakdown_resp = self.client.get(breakdown_url)
+        self.assertEqual(breakdown_resp.status_code, 200)
+        self.assertContains(breakdown_resp, "Project 1")
+        self.assertContains(breakdown_resp, "Project 2")
+        self.assertContains(breakdown_resp, "6.80 / 8")
+
+        self.client.post(reverse("gradebook_item_delete", args=[p2.pk]))
+        self.assertFalse(Assessment.objects.filter(pk=p2.pk).exists())
+
+
+class AttendanceTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("t@example.com", "t@example.com", "pass")
+        from core.models import Teacher
+        Teacher.objects.create(user=self.user, full_name="Teacher")
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(grade=9, section="A")
+        self.subject, _ = Subject.objects.get_or_create(name="Mathematics")
+        self.s1 = Student.objects.create(full_name="Student One")
+        self.s2 = Student.objects.create(full_name="Student Two")
+        Enrollment.objects.create(student=self.s1, school_class=self.cls, roll_no=1)
+        Enrollment.objects.create(student=self.s2, school_class=self.cls, roll_no=2)
+
+    def test_attendance_thresholds_and_weight_rebalance(self):
+        from core.attendance_views import calculate_attendance
+        self.assertEqual(calculate_attendance(90, 100)[1], 1.0)
+        self.assertEqual(calculate_attendance(85, 100)[1], 0.75)
+        self.assertEqual(calculate_attendance(80, 100)[1], 0.50)
+        self.assertEqual(calculate_attendance(75, 100)[1], 0.25)
+        self.assertEqual(calculate_attendance(70, 100)[1], 0.0)
+
+        participation = AssessmentComponent.objects.get(name="Class participation")
+        other_item = Assessment.objects.create(
+            school_class=self.cls, subject=self.subject, component=participation,
+            name="Classwork", date=date(2026, 10, 1), max_marks=5, weight=100.0,
+        )
+
+        url = f"{reverse('attendance')}?class={self.cls.pk}"
+        resp = self.client.post(url, {
+            f"present_{self.s1.pk}": "92", f"total_{self.s1.pk}": "100",
+            f"present_{self.s2.pk}": "82", f"total_{self.s2.pk}": "100",
+        })
+        self.assertRedirects(resp, url)
+
+        att_item = Assessment.objects.get(
+            school_class=self.cls, subject=self.subject, component=participation, name="Attendance"
+        )
+        self.assertEqual(att_item.max_marks, 1.0)
+        self.assertAlmostEqual(att_item.weight, 33.3)
+        other_item.refresh_from_db()
+        self.assertAlmostEqual(other_item.weight, 66.7)
+        self.assertEqual(Score.objects.get(student=self.s1, assessment=att_item).marks_obtained, 1.0)
+        self.assertEqual(Score.objects.get(student=self.s2, assessment=att_item).marks_obtained, 0.50)
+
+        get_resp = self.client.get(url)
+        self.assertContains(get_resp, "92")
+        self.assertContains(get_resp, "0.5")
+
+
+class MarksEntryTests(TestCase):
+    def setUp(self):
+        from core.models import Teacher, TeachingAssignment
+        self.teacher_user = get_user_model().objects.create_user("m@example.com", "m@example.com", "pass")
+        self.teacher = Teacher.objects.create(user=self.teacher_user, full_name="Marks Teacher")
+        self.other_user = get_user_model().objects.create_user("o@example.com", "o@example.com", "pass")
+        Teacher.objects.create(user=self.other_user, full_name="Other Teacher")
+        self.cls = SchoolClass.objects.create(grade=10, section="A")
+        self.subject, _ = Subject.objects.get_or_create(name="Mathematics")
+        TeachingAssignment.objects.create(teacher=self.teacher, school_class=self.cls, subject=self.subject)
+        self.student = Student.objects.create(full_name="Hari Bahadur")
+        Enrollment.objects.create(student=self.student, school_class=self.cls, roll_no=1)
+        self.cat = AssessmentComponent.objects.get(name="Practical")
+        self.item = Assessment.objects.create(
+            school_class=self.cls, subject=self.subject, component=self.cat,
+            name="Lab 1", date=date(2026, 11, 1), max_marks=20, weight=100,
+        )
+        self.url = (
+            f"{reverse('marks_entry')}?class={self.cls.pk}&subject={self.subject.pk}"
+            f"&category={self.cat.pk}&item={self.item.pk}"
+        )
+
+    def test_assigned_teacher_saves_marks_writes_audit_log_and_updates_gradebook(self):
+        self.client.force_login(self.teacher_user)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Lab 1")
+        self.assertContains(resp, "Hari Bahadur")
+
+        bad = self.client.post(self.url, {"item_id": self.item.pk, f"marks_{self.student.pk}": "25"})
+        self.assertEqual(bad.status_code, 200)
+        self.assertFalse(Score.objects.exists())
+
+        ok = self.client.post(self.url, {"item_id": self.item.pk, f"marks_{self.student.pk}": "15"})
+        self.assertRedirects(ok, self.url)
+        self.assertEqual(Score.objects.get(student=self.student, assessment=self.item).marks_obtained, 15)
+        self.assertTrue(AuditLog.objects.filter(model_name="Score", action="CREATE").exists())
+
+        gb = self.client.get(f"{reverse('internal_marks')}?class={self.cls.pk}&subject={self.subject.pk}")
+        self.assertContains(gb, "6")  # 8 * 15/20 = 6.0
+
+    def test_unassigned_teacher_cannot_post_marks(self):
+        self.client.force_login(self.other_user)
+        self.assertEqual(
+            self.client.post(self.url, {"item_id": self.item.pk, f"marks_{self.student.pk}": "10"}).status_code,
+            403,
+        )
+
+
+class MoodleHomeOverviewTests(TestCase):
+    def setUp(self):
+        from core.models import Teacher, TeachingAssignment
+        self.user = get_user_model().objects.create_user(
+            "moodle@example.com", "moodle@example.com", "pass", first_name="Ramesh"
+        )
+        self.teacher = Teacher.objects.create(user=self.user, full_name="Ramesh Poudel")
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(grade=9, section="D")
+        self.subject, _ = Subject.objects.get_or_create(name="Mathematics")
+        TeachingAssignment.objects.create(teacher=self.teacher, school_class=self.cls, subject=self.subject)
+        self.student = Student.objects.create(full_name="Sita Karki")
+        Enrollment.objects.create(student=self.student, school_class=self.cls, roll_no=1)
+        self.practical = AssessmentComponent.objects.get(name="Practical")
+        self.lab = Assessment.objects.create(
+            school_class=self.cls, subject=self.subject, component=self.practical,
+            name="Lab 1", date=date(2026, 11, 2), max_marks=10, weight=80,
+        )
+
+    def test_assessment_overview_cards_weights_warning_and_filters(self):
+        url = f"{reverse('dashboard')}?class={self.cls.pk}&subject={self.subject.pk}"
+        resp = self.client.get(url)
+        html = resp.content.decode()
+        self.assertContains(resp, "Assessment overview")
+        self.assertContains(resp, "Class participation &amp; Attendance")
+        self.assertContains(resp, "Practical")
+        self.assertContains(resp, "Project work")
+        self.assertContains(resp, "Terminal exam")
+        self.assertContains(resp, "Internal marks")
+        self.assertContains(resp, "Student totals out of 25")
+        self.assertContains(resp, '<span class="red">weights 80%</span>')
+        self.assertContains(resp, f"{reverse('attendance')}?class={self.cls.pk}")
+        self.assertLess(html.index("Class participation &amp; Attendance"), html.index("Practical"))
+        self.assertLess(html.index("Practical"), html.index("Project work"))
+        self.assertLess(html.index("Project work"), html.index("Terminal exam"))
+
+        search_resp = self.client.get(f"{url}&q=Practical")
+        self.assertContains(search_resp, "Practical")
+        self.assertNotContains(search_resp, "Terminal exam")
+
+        sort_resp = self.client.get(f"{url}&sort=name")
+        sort_html = sort_resp.content.decode()
+        self.assertLess(sort_html.index("Class participation &amp; Attendance"), sort_html.index("Practical"))
+
+    def test_category_detail_page_lists_items_and_saves_marks(self):
+        cat_url = f"{reverse('category_detail', args=[self.practical.pk])}?class={self.cls.pk}&subject={self.subject.pk}"
+        resp = self.client.get(cat_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Lab 1")
+        self.assertContains(resp, "Sita Karki")
+
+        post_resp = self.client.post(cat_url, {f"score_{self.student.pk}_{self.lab.pk}": "8"})
+        self.assertRedirects(post_resp, cat_url)
+        self.assertEqual(Score.objects.get(student=self.student, assessment=self.lab).marks_obtained, 8.0)
+        self.assertTrue(AuditLog.objects.filter(model_name="Score", action="CREATE").exists())
 
 
 class ProfileMenuTests(TestCase):
@@ -341,10 +536,19 @@ class ProfileMenuTests(TestCase):
 
     def test_header_has_profile_dropdown_with_profile_settings_logout(self):
         resp = self.client.get(reverse("dashboard"))
+        html = resp.content.decode()
         self.assertContains(resp, '<details class="profile-menu">')
-        self.assertContains(resp, reverse("profile"))
-        self.assertContains(resp, reverse("settings"))
-        self.assertContains(resp, reverse("logout"))
+        self.assertContains(resp, "View student alerts")
+        self.assertContains(resp, '<span class="avatar-circle">S</span>')
+        self.assertContains(resp, "<span>Sita</span>")
+        for label in ("Profile", "Grades", "Preferences", "Log out"):
+            self.assertIn(label, html)
+        self.assertLess(html.index(">Profile<"), html.index(">Grades<"))
+        self.assertLess(html.index(">Grades<"), html.index(">Preferences<"))
+        self.assertLess(html.index(">Preferences<"), html.index('class="menu-divider"'))
+        self.assertLess(html.index('class="menu-divider"'), html.index(">Log out<"))
+        for forbidden in ("Calendar", "Messages", "Private files", "Reports"):
+            self.assertNotIn(forbidden, html)
 
     def test_profile_page_shows_name_email_and_role(self):
         resp = self.client.get(reverse("profile"))
